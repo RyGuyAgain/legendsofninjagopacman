@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Legends of Ninjago Pac-Man</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <main class="arcade-shell">
+      <!-- Top Arcade HUD (compact single-row fit) -->
+      <header class="hud-bar" aria-label="Game Status">
+        <div class="hud-stat">
+          <span class="hud-label">SCORE</span>
+          <span id="hud-score" class="hud-value gold">000000</span>
+        </div>
+        <div class="hud-stat">
+          <span class="hud-label">HIGH</span>
+          <span id="hud-high" class="hud-value">000000</span>
+        </div>
+        <div class="hud-stat hud-level">
+          <span id="hud-level-tag" class="hud-label">LEVEL 1</span>
+          <span id="hud-level-name" class="hud-value jade">MONASTERY</span>
+        </div>
+        <div class="hud-stat hud-lives-wrap">
+          <span class="hud-label">LIVES</span>
+          <div id="hud-lives" class="lives-icons" aria-label="Remaining lives"></div>
+        </div>
+        <div class="hud-actions">
+          <button id="btn-mode" class="pixel-btn icon-btn mode-btn" type="button" title="Toggle Novice / Ninja Speed">
+            NOVICE
+          </button>
+          <button id="btn-bgm" class="pixel-btn icon-btn" type="button" title="Toggle 16-Bit Music">
+            BGM
+          </button>
+          <button id="btn-mute" class="pixel-btn icon-btn" type="button" title="Toggle Sound Effects">
+            SFX
+          </button>
+          <button id="btn-pause" class="pixel-btn icon-btn" type="button" title="Pause (P)">
+            ||
+          </button>
+          <button id="btn-pad" class="pixel-btn icon-btn" type="button" title="Toggle On-Screen Controls">
+            PAD
+          </button>
+        </div>
+      </header>
+
+      <!-- Main 32-Bit Maze Stage + Overlays -->
+      <section id="stage-frame" class="stage-frame">
+        <canvas
+          id="game-canvas"
+          width="1216"
+          height="1344"
+          aria-label="Legends of Ninjago Pac-Man Game Board"
+        ></canvas>
+
+        <!-- TITLE SCREEN OVERLAY -->
+        <div id="overlay-title" class="overlay-panel">
+          <div class="title-badge">32-BIT SHOW EDITION · 16-BIT OST</div>
+          <h1 class="game-title">
+            <span class="title-ninjago">LEGENDS OF NINJAGO</span>
+            <span class="title-pacman">PAC-MAN</span>
+          </h1>
+
+          <div class="section-heading">SELECT NINJA</div>
+          <div id="character-roster" class="character-roster"></div>
+
+          <div class="section-heading">ELEMENTAL MONSTERS</div>
+          <div id="monster-roster" class="monster-roster"></div>
+
+          <div class="how-to-play">
+            <div class="tip-row">
+              <span class="key-cap">KEYS / USB PAD</span>
+              <span>Move (Arrows, WASD, D-Pad / Stick)</span>
+            </div>
+            <div class="tip-row">
+              <span class="key-cap gold-cap">DRAGON HEAD</span>
+              <span>Transform into Dragon Form</span>
+            </div>
+            <div class="tip-row">
+              <span class="key-cap jade-cap">SPACE / A·B·X·Y</span>
+              <span>Spinjitzu Dash in Dragon Form</span>
+            </div>
+          </div>
+
+          <div class="section-heading">DIFFICULTY</div>
+          <div class="difficulty-picker" role="group" aria-label="Select Difficulty">
+            <button id="btn-diff-novice" class="diff-btn selected" type="button" data-diff="novice">
+              <span class="diff-name">NOVICE</span>
+              <span class="diff-sub">Relaxed Speed · Easy Turns</span>
+            </button>
+            <button id="btn-diff-ninja" class="diff-btn" type="button" data-diff="ninja">
+              <span class="diff-name">NINJA</span>
+              <span class="diff-sub">Classic Arcade Speed</span>
+            </button>
+          </div>
+
+          <button id="btn-start" class="pixel-btn primary-btn" type="button">
+            PLAY LEVEL 1
+          </button>
+        </div>
+
+        <!-- PAUSED OVERLAY -->
+        <div id="overlay-pause" class="overlay-panel hidden">
+          <h2 class="overlay-title gold">PAUSED</h2>
+          <p class="overlay-sub">Catch your breath, Ninja.</p>
+          <div class="overlay-buttons">
+            <button id="btn-resume" class="pixel-btn primary-btn" type="button">RESUME</button>
+            <button id="btn-restart-pause" class="pixel-btn secondary-btn" type="button">RESTART</button>
+            <button id="btn-title-pause" class="pixel-btn secondary-btn" type="button">CHANGE NINJA</button>
+          </div>
+        </div>
+
+        <!-- LEVEL CLEAR OVERLAY -->
+        <div id="overlay-win" class="overlay-panel hidden">
+          <div class="title-badge jade-badge">LEVEL 1 COMPLETE!</div>
+          <h2 class="overlay-title gold">MONASTERY SAVED!</h2>
+          <div class="result-grid">
+            <div class="result-item">
+              <span>FINAL SCORE</span>
+              <strong id="win-score" class="gold">0</strong>
+            </div>
+            <div class="result-item">
+              <span>MONSTERS DEFEATED</span>
+              <strong id="win-monsters" class="jade">0</strong>
+            </div>
+          </div>
+          <p class="overlay-sub">Clear bonus +1000 pts awarded! Try switching Ninja or Ninja Speed mode.</p>
+          <div class="overlay-buttons">
+            <button id="btn-play-again-win" class="pixel-btn primary-btn" type="button">
+              PLAY AGAIN
+            </button>
+            <button id="btn-title-win" class="pixel-btn secondary-btn" type="button">
+              CHANGE NINJA
+            </button>
+          </div>
+        </div>
+
+        <!-- GAME OVER OVERLAY -->
+        <div id="overlay-gameover" class="overlay-panel hidden">
+          <h2 class="overlay-title crimson">GAME OVER</h2>
+          <div class="result-grid">
+            <div class="result-item">
+              <span>SCORE</span>
+              <strong id="over-score" class="gold">0</strong>
+            </div>
+            <div class="result-item">
+              <span>HIGH SCORE</span>
+              <strong id="over-high" class="jade">0</strong>
+            </div>
+          </div>
+          <p class="overlay-sub">The Elemental Monsters overran the courtyard.</p>
+          <div class="overlay-buttons">
+            <button id="btn-play-again-over" class="pixel-btn primary-btn" type="button">
+              TRY AGAIN
+            </button>
+            <button id="btn-title-over" class="pixel-btn secondary-btn" type="button">
+              CHANGE NINJA
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Bottom Dragon Form & Spinjitzu Power Bar -->
+      <footer class="power-bar" aria-label="Dragon Form and Spinjitzu Status">
+        <div class="gauge-group">
+          <div class="gauge-header">
+            <span class="hud-label">DRAGON FORM</span>
+            <div class="gauge-right-tags">
+              <span id="usb-pad-badge" class="usb-badge" title="Connect any USB gamepad and press a button">
+                USB PAD
+              </span>
+              <span id="dragon-status" class="status-tag">NORMAL</span>
+            </div>
+          </div>
+          <div class="pixel-meter">
+            <div id="dragon-fill" class="pixel-meter-fill dragon-fill" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <button id="btn-spinjitzu-hud" class="spinjitzu-pill locked" type="button">
+          <span class="spin-title">SPINJITZU</span>
+          <span id="spin-sub" class="spin-sub">EAT DRAGON HEAD</span>
+        </button>
+      </footer>
+
+      <!-- Responsive / Toggleable Touch Controls -->
+      <section id="touch-controls" class="touch-controls" aria-label="Touch Gamepad">
+        <div class="dpad">
+          <button class="dpad-btn dpad-up" data-dir="UP" type="button" aria-label="Up">▲</button>
+          <button class="dpad-btn dpad-left" data-dir="LEFT" type="button" aria-label="Left">◀</button>
+          <div class="dpad-center" aria-hidden="true"></div>
+          <button class="dpad-btn dpad-right" data-dir="RIGHT" type="button" aria-label="Right">▶</button>
+          <button class="dpad-btn dpad-down" data-dir="DOWN" type="button" aria-label="Down">▼</button>
+        </div>
+        <button id="btn-touch-spinjitzu" class="touch-spin-btn locked" type="button">
+          <span>SPINJITZU!</span>
+          <small>DRAGON DASH</small>
+        </button>
+      </section>
+    </main>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
