@@ -220,9 +220,10 @@ function drawMinifigBase(
   const bob = frame % 2 === 1 ? -1 : 0;
   const y = topY + bob;
 
-  // --- Back Gear: Twin Golden Katanas (Lloyd) or Grapple Hook & Katana (Aaron) ---
+  // --- Back Gear: Signature Golden/Elemental Weapon per Ninja! ---
+  const backWep = theme.backWeapon ?? (theme.hasHoodHorns ? 'grapple_katana' : 'twin_katanas');
   if (facing === 'DOWN' || facing === 'UP') {
-    if (theme.hasHoodHorns) {
+    if (backWep === 'grapple_katana') {
       // Aaron: silver grappling hook on left shoulder + katana hilt on right shoulder
       buf.line(cx - 10, y + 7, cx - 5, y + 14, '#64748b', 1);
       buf.rect(cx - 11, y + 5, 3, 2, '#e2e8f0');
@@ -230,6 +231,46 @@ function drawMinifigBase(
       buf.line(cx + 10, y + 7, cx + 5, y + 14, sh, 1);
       buf.line(cx + 10, y + 7, cx + 6, y + 12, hi, 0);
       buf.rect(cx + 9, y + 5, 3, 2, acc);
+    } else if (backWep === 'sword_of_fire') {
+      // Kai: Blazing Sword of Fire arching diagonally over right shoulder!
+      buf.line(cx + 11, y + 4, cx + 4, y + 14, '#f59e0b', 1.3);
+      buf.line(cx + 11, y + 4, cx + 6, y + 12, '#fef08a', 0);
+      buf.rect(cx + 9, y + 3, 4, 3, '#ff4500');
+      buf.set(cx + 11, y + 3, '#ffffff');
+    } else if (backWep === 'nunchucks') {
+      // Jay: Electric Nunchucks of Lightning linked with crackling yellow-cyan chain!
+      buf.rect(cx - 11, y + 6, 3, 6, '#facc15');
+      buf.rect(cx - 10, y + 6, 1, 5, '#ffffff');
+      buf.rect(cx + 9, y + 6, 3, 6, '#facc15');
+      buf.rect(cx + 10, y + 6, 1, 5, '#ffffff');
+      buf.line(cx - 8, y + 8, cx + 8, y + 8, '#38bdf8', 0);
+    } else if (backWep === 'scythe_of_quakes') {
+      // Cole: Curved Golden Scythe of Quakes rising over left shoulder!
+      buf.line(cx - 10, y + 5, cx - 4, y + 15, '#92400e', 1);
+      buf.poly(
+        [
+          [cx - 12, y + 4],
+          [cx - 5, y + 2],
+          [cx - 6, y + 6],
+          [cx - 11, y + 7],
+        ],
+        '#facc15',
+      );
+      buf.set(cx - 11, y + 4, '#ffffff');
+    } else if (backWep === 'ice_shurikens') {
+      // Zane: Twin 4-point glacial Shurikens of Ice on back!
+      for (const sx of [cx - 9, cx + 9]) {
+        buf.rect(sx - 2, y + 8, 5, 1, '#ecfeff');
+        buf.rect(sx, y + 6, 1, 5, '#ecfeff');
+        buf.set(sx, y + 8, '#06b6d4');
+      }
+    } else if (backWep === 'water_trident') {
+      // Nya: 3-prong Water Trident spear rising above shoulder!
+      buf.line(cx + 9, y + 3, cx + 5, y + 15, '#67e8f9', 1);
+      buf.rect(cx + 7, y + 2, 1, 4, '#a5f3fc');
+      buf.rect(cx + 9, y + 1, 1, 5, '#ffffff');
+      buf.rect(cx + 11, y + 2, 1, 4, '#a5f3fc');
+      buf.rect(cx + 7, y + 5, 5, 1, '#facc15');
     } else {
       // Golden Lloyd: twin golden katanas
       buf.line(cx - 10, y + 7, cx - 5, y + 14, sh, 1);
@@ -1404,6 +1445,255 @@ export function renderLifeIcon32(theme: CharacterTheme, scale = 2): HTMLCanvasEl
   buf.set(cx + 2, 8, '#ffffff');
   buf.rect(cx - 5, 10, 11, 2, theme.primary);
   buf.rect(cx - 4, 12, 9, 2, theme.shadow);
+  buf.addOutline('#0c101b');
+  return buf.toCanvas(scale);
+}
+
+// =============================================================================
+// 9. SHOW-ACCURATE 32-BIT FINAL BOSS — 4-ARMED LORD GARMADON (48x48, 4 frames!)
+// Pitch-obsidian Oni body, iconic Samurai Helmet of Shadows with gold tusks,
+// blazing crimson eyes, skeletal Oni chest armor, FOUR ARMS wielding glowing
+// purple-crimson Destruction Katanas, and Enraged Oni energy flames!
+// =============================================================================
+
+export function renderLordGarmadon32(
+  frame: number,
+  enraged: boolean,
+  hitFlash: boolean,
+  scale = 2,
+): HTMLCanvasElement {
+  const buf = new PixelBuffer(48, 48);
+  const cx = 24;
+  const bob = frame % 2 === 1 ? -1 : 0;
+  const slash = frame === 0 ? -2 : frame === 1 ? 0 : frame === 2 ? 2 : 0;
+  const y = 5 + bob;
+
+  const skin = hitFlash ? '#ffffff' : '#181b26';
+  const skinHi = hitFlash ? '#fff4a3' : '#353a50';
+  const armor = hitFlash ? '#fde047' : '#2c1845';
+  const purple = hitFlash ? '#ffffff' : enraged ? '#d946ef' : '#9333ea';
+  const crimson = hitFlash ? '#ffffff' : '#ff1e3c';
+  const gold = '#f2be22';
+  const goldHi = '#fff3a1';
+  const bone = '#cbd5e1';
+
+  // --- Enraged Oni Flame Aura behind Garmadon ---
+  if (enraged && !hitFlash) {
+    const fOff = frame % 2 === 0 ? -1 : 1;
+    buf.poly(
+      [
+        [cx - 14, y + 20],
+        [cx - 17 + fOff, y + 8],
+        [cx - 9, y + 12],
+        [cx - 5 - fOff, y + 1],
+        [cx, y + 7],
+        [cx + 6 + fOff, y + 1],
+        [cx + 10, y + 12],
+        [cx + 17 - fOff, y + 8],
+        [cx + 14, y + 20],
+      ],
+      '#581c87',
+    );
+    buf.poly(
+      [
+        [cx - 11, y + 18],
+        [cx - 12 + fOff, y + 10],
+        [cx, y + 4],
+        [cx + 12 - fOff, y + 10],
+        [cx + 11, y + 18],
+      ],
+      '#a855f7',
+    );
+  }
+
+  // --- FOUR ARMS WIELDING GLOWING DESTRUCTION KATANAS! ---
+  for (const side of [-1, 1] as const) {
+    // Upper Arms (raising Destruction Katanas high!)
+    const uHandX = cx + side * 14;
+    const uHandY = y + 14 + slash * side;
+    buf.line(cx + side * 7, y + 17, uHandX, uHandY, skin, 2.0);
+    buf.line(cx + side * 7, y + 17, uHandX, uHandY, skinHi, 0.8);
+    // Glowing upper blade
+    buf.line(uHandX, uHandY, cx + side * 21, uHandY - 9, purple, 1.3);
+    buf.line(uHandX, uHandY, cx + side * 21, uHandY - 9, '#f5d0fe', 0);
+    buf.rect(uHandX - 1, uHandY - 1, 3, 3, gold);
+
+    // Lower Arms (sweeping Destruction Katanas low!)
+    const lHandX = cx + side * 14;
+    const lHandY = y + 26 - slash * side;
+    buf.line(cx + side * 7, y + 23, lHandX, lHandY, skin, 2.0);
+    buf.line(cx + side * 7, y + 23, lHandX, lHandY, skinHi, 0.8);
+    // Glowing lower crimson-purple blade
+    buf.line(lHandX, lHandY, cx + side * 21, lHandY + 5, crimson, 1.2);
+    buf.line(lHandX, lHandY, cx + side * 21, lHandY + 5, '#fda4af', 0);
+    buf.rect(lHandX - 1, lHandY - 1, 3, 3, purple);
+  }
+
+  // --- Heavy Obsidian Samurai Legs ---
+  const lStep = frame === 1 ? -1 : 0;
+  const rStep = frame === 3 ? -1 : 0;
+  buf.rect(cx - 6, y + 29 + lStep, 5, 9, skin);
+  buf.rect(cx - 5, y + 30 + lStep, 3, 5, armor);
+  buf.rect(cx - 6, y + 36 + lStep, 5, 2, purple);
+  buf.rect(cx + 2, y + 29 + rStep, 5, 9, skin);
+  buf.rect(cx + 3, y + 30 + rStep, 3, 5, armor);
+  buf.rect(cx + 2, y + 36 + rStep, 5, 2, purple);
+
+  // --- Double-Stacked 4-Arm Oni Samurai Torso & Skeletal Rib Armor ---
+  buf.poly(
+    [
+      [cx - 8, y + 15],
+      [cx + 8, y + 15],
+      [cx + 9, y + 30],
+      [cx - 9, y + 30],
+    ],
+    armor,
+  );
+  // Iconic white/violet skeletal Oni ribcage armor print!
+  buf.rect(cx - 5, y + 18, 11, 2, bone);
+  buf.rect(cx - 4, y + 21, 9, 2, bone);
+  buf.rect(cx - 3, y + 24, 7, 2, bone);
+  buf.rect(cx - 1, y + 17, 3, 10, purple);
+  buf.set(cx, y + 20, crimson);
+  // Purple waist sash & gold Oni buckle
+  buf.rect(cx - 8, y + 27, 17, 3, '#581c87');
+  buf.rect(cx - 2, y + 27, 5, 3, gold);
+  // Massive horned Samurai shoulder pauldrons
+  for (const side of [-1, 1] as const) {
+    buf.poly(
+      [
+        [cx + side * 6, y + 14],
+        [cx + side * 13, y + 12],
+        [cx + side * 12, y + 18],
+        [cx + side * 6, y + 18],
+      ],
+      '#3b0764',
+    );
+    buf.line(cx + side * 7, y + 14, cx + side * 12, y + 13, purple, 0);
+  }
+
+  // --- Pitch-Obsidian Oni Head & Blazing Crimson Eyes ---
+  buf.ellipse(cx, y + 11, 6.5, 5.2, skin);
+  // Fierce glowing crimson eyes!
+  buf.poly(
+    [
+      [cx - 5, y + 9],
+      [cx - 1, y + 11],
+      [cx - 5, y + 12],
+    ],
+    crimson,
+  );
+  buf.poly(
+    [
+      [cx + 6, y + 9],
+      [cx + 2, y + 11],
+      [cx + 6, y + 12],
+    ],
+    crimson,
+  );
+  buf.set(cx - 4, y + 10, '#ffffff');
+  buf.set(cx + 4, y + 10, '#ffffff');
+  // Sinister toothed white fang grin
+  buf.rect(cx - 4, y + 13, 9, 2, '#090a10');
+  buf.set(cx - 3, y + 13, '#ffffff');
+  buf.set(cx - 1, y + 14, '#ffffff');
+  buf.set(cx + 1, y + 13, '#ffffff');
+  buf.set(cx + 3, y + 14, '#ffffff');
+
+  // --- Iconic Wide Samurai Helmet of Shadows with Golden Dragon Crest & Tusks! ---
+  buf.poly(
+    [
+      [cx - 9, y + 8],
+      [cx - 12, y + 11],
+      [cx - 7, y + 11],
+      [cx - 6, y + 5],
+      [cx + 6, y + 5],
+      [cx + 7, y + 11],
+      [cx + 12, y + 11],
+      [cx + 9, y + 8],
+    ],
+    '#272736',
+  );
+  buf.ellipse(cx, y + 6, 7.5, 4.0, '#1e1b2e');
+  buf.rect(cx - 7, y + 6, 15, 2, purple);
+  // Sweeping Curved Golden Samurai Helmet Horns!
+  for (const side of [-1, 1] as const) {
+    buf.poly(
+      [
+        [cx + side * 3, y + 4],
+        [cx + side * 11, y - 4],
+        [cx + side * 14, y - 2],
+        [cx + side * 10, y + 4],
+        [cx + side * 5, y + 6],
+      ],
+      gold,
+    );
+    buf.line(cx + side * 4, y + 3, cx + side * 11, y - 3, goldHi, 0);
+  }
+  // Center crimson Oni jewel crest on helmet!
+  buf.poly(
+    [
+      [cx, y - 2],
+      [cx + 3, y + 4],
+      [cx, y + 7],
+      [cx - 3, y + 4],
+    ],
+    goldHi,
+  );
+  buf.rect(cx - 1, y + 2, 3, 3, crimson);
+  buf.set(cx, y + 3, '#ffffff');
+
+  buf.addOutline('#08060e');
+  return buf.toCanvas(scale);
+}
+
+// =============================================================================
+// 10. CHRISTMAS EDITION — FESTIVE LEGO GIFT BOX & MONSTER SANTA HAT!
+// =============================================================================
+
+export function renderChristmasGift32(scale = 2): HTMLCanvasElement {
+  const buf = new PixelBuffer(32, 32);
+  // Crimson LEGO Gift Box
+  buf.rect(7, 11, 18, 16, '#dc2626');
+  buf.rect(7, 11, 18, 3, '#ef4444');
+  buf.rect(6, 10, 20, 4, '#b91c1c');
+  buf.rect(7, 10, 18, 2, '#f87171');
+  // Gleaming Gold Cross Ribbon
+  buf.rect(14, 10, 4, 17, '#facc15');
+  buf.rect(15, 10, 2, 17, '#fef08a');
+  buf.rect(7, 17, 18, 3, '#facc15');
+  buf.rect(7, 18, 18, 1, '#fef08a');
+  // Festive Gold Bow on Top!
+  buf.ellipse(12, 8, 3.5, 2.5, '#facc15');
+  buf.ellipse(20, 8, 3.5, 2.5, '#facc15');
+  buf.rect(14, 7, 4, 3, '#fef08a');
+  buf.set(12, 7, '#ffffff');
+  buf.set(20, 7, '#ffffff');
+  buf.addOutline('#0c101b');
+  return buf.toCanvas(scale);
+}
+
+export function renderSantaHatOverlay32(scale = 2): HTMLCanvasElement {
+  const buf = new PixelBuffer(26, 16);
+  // Sweeping crimson velvet Santa hat cap
+  buf.poly(
+    [
+      [4, 11],
+      [12, 2],
+      [19, 4],
+      [22, 8],
+      [19, 10],
+      [17, 7],
+      [16, 11],
+    ],
+    '#dc2626',
+  );
+  buf.line(6, 10, 12, 3, '#f87171', 0);
+  // Fluffy snow-white trim brim
+  buf.rect(3, 10, 15, 4, '#f8fafc');
+  buf.rect(4, 10, 13, 2, '#ffffff');
+  // Fluffy white pom-pom ball at tip
+  buf.ellipse(21, 9, 2.6, 2.6, '#ffffff');
   buf.addOutline('#0c101b');
   return buf.toCanvas(scale);
 }

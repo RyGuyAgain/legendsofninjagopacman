@@ -1,108 +1,143 @@
+import type { MusicThemeId } from '../types.ts';
 import type { SoundEngine } from './sfx.ts';
 
 /**
  * 16-Bit Ninjago-Inspired Chiptune Soundtrack Sequencer (Web Audio API).
  *
- * Features a 4-channel SNES/Genesis-style arrangement:
- *  - Heroic Ninja-Rock Pulse Lead (D minor / Eastern pentatonic action motif)
- *  - Plucked Koto-Style Harmony Arpeggio
- *  - Driving Filtered Sawtooth Octave Bassline
- *  - Retro 16-bit Percussion (Kick, Filtered Noise Snare, Hi-Hat, Taiko Tom fills)
- *
- * Seamlessly shifts into a blazing high-tempo Golden Dragon Form power-up remix
- * whenever Lloyd activates Dragon Form!
+ * Supports 3 distinct 16-bit themes + blazing Golden Dragon Form Remix:
+ *  - 'normal'    : Heroic Ninja-Rock Pulse Lead + Eastern Koto Arpeggio
+ *  - 'christmas' : Festive 16-Bit Winter Village Holiday Ninja Remix + Sleigh Bells!
+ *  - 'boss'      : Intense 164 BPM Lord Garmadon Oni Boss Battle Theme!
  */
 
 const NOTE_FREQ: Record<string, number> = {
   A1: 55.0,
   Bb1: 58.27,
+  B1: 61.74,
   C2: 65.41,
+  Db2: 69.3,
   D2: 73.42,
+  Eb2: 77.78,
   E2: 82.41,
   F2: 87.31,
+  Gb2: 92.5,
   G2: 98.0,
+  Ab2: 103.83,
   A2: 110.0,
   Bb2: 116.54,
+  B2: 123.47,
   C3: 130.81,
   D3: 146.83,
+  Eb3: 155.56,
   E3: 164.81,
   F3: 174.61,
   G3: 196.0,
+  Ab3: 207.65,
   A3: 220.0,
   Bb3: 233.08,
+  B3: 246.94,
   C4: 261.63,
   D4: 293.66,
+  Eb4: 311.13,
   E4: 329.63,
   F4: 349.23,
+  Fs4: 369.99,
   G4: 392.0,
+  Ab4: 415.3,
   A4: 440.0,
   Bb4: 466.16,
+  B4: 493.88,
   C5: 523.25,
   D5: 587.33,
+  Eb5: 622.25,
   E5: 659.25,
   F5: 698.46,
+  Fs5: 739.99,
   G5: 783.99,
+  Ab5: 830.61,
   A5: 880.0,
   Bb5: 932.33,
+  B5: 987.77,
   C6: 1046.5,
   D6: 1174.66,
 };
 
 type StepNote = string | null;
 
-// 64 sixteenth-note steps (4 bars) for Heroic Ninja-Rock Verse A + 64 steps Chorus B = 128-step loop!
+// --- NORMAL HEROIC NINJAGO THEME (128 steps) ---
 const MAIN_LEAD: StepNote[] = [
-  // Bar 1 (Dm): punchy syncopated ninja-rock hook
   'D5', null, 'D5', 'F5', null, 'G5', 'A5', null, 'G5', null, 'F5', 'D5', null, 'C5', 'D5', null,
-  // Bar 2 (Bb): eastern pentatonic soaring turn
   'F5', null, 'F5', 'G5', null, 'A5', 'Bb5', null, 'A5', null, 'G5', 'F5', null, 'D5', 'F5', null,
-  // Bar 3 (C): driving heroic build
   'G5', null, 'G5', 'A5', null, 'C6', 'A5', null, 'G5', null, 'E5', 'G5', null, 'A5', null, null,
-  // Bar 4 (A -> Dm turnaround)
   'A5', null, 'G5', 'F5', 'E5', null, 'D5', 'E5', 'F5', null, 'E5', 'D5', 'C5', null, 'A4', null,
 
-  // Bar 5 (Dm - Heroic Anthem Chorus!)
   'D5', null, 'F5', null, 'A5', null, 'D6', null, 'C6', null, 'A5', 'G5', 'A5', null, null, null,
-  // Bar 6 (Bb - Spinjitzu energy leap!)
   'Bb5', null, 'A5', null, 'G5', null, 'F5', 'G5', 'A5', null, 'G5', 'F5', 'D5', null, null, null,
-  // Bar 7 (G -> C - Rising dojo climax!)
   'G5', null, 'A5', 'Bb5', 'A5', null, 'G5', 'F5', 'E5', null, 'G5', 'A5', 'C6', null, 'Bb5', 'A5',
-  // Bar 8 (A7 -> D resolve)
   'A5', 'G5', 'F5', 'E5', 'D5', null, 'F5', 'E5', 'D5', null, null, null, 'A4', null, 'C5', null,
 ];
 
 const MAIN_BASS: StepNote[] = [
-  // Bar 1 (Dm)
   'D2', null, 'D3', null, 'D2', null, 'D3', null, 'D2', null, 'F2', null, 'G2', null, 'A2', null,
-  // Bar 2 (Bb)
   'Bb1', null, 'Bb2', null, 'Bb1', null, 'Bb2', null, 'Bb1', null, 'D2', null, 'F2', null, 'G2', null,
-  // Bar 3 (C)
   'C2', null, 'C3', null, 'C2', null, 'C3', null, 'C2', null, 'E2', null, 'G2', null, 'A2', null,
-  // Bar 4 (A)
   'A1', null, 'A2', null, 'A1', null, 'A2', null, 'A1', null, 'C2', null, 'E2', null, 'G2', null,
-  // Bar 5 (Dm)
   'D2', null, 'D3', 'D2', 'D2', null, 'D3', null, 'D2', null, 'A2', null, 'F2', null, 'D2', null,
-  // Bar 6 (Bb)
   'Bb1', null, 'Bb2', 'Bb1', 'Bb1', null, 'Bb2', null, 'Bb1', null, 'F2', null, 'D2', null, 'Bb1', null,
-  // Bar 7 (G -> C)
   'G2', null, 'G3', null, 'G2', null, 'F2', null, 'C2', null, 'C3', null, 'E2', null, 'G2', null,
-  // Bar 8 (A -> Dm)
   'A1', null, 'A2', null, 'A1', null, 'C2', null, 'D2', null, 'A1', null, 'D2', null, null, null,
 ];
 
-// Plucked Eastern Koto / 16-bit Arpeggio backing (32-step cycle mapped per bar)
 const KOTO_CHORDS: string[][] = [
-  ['D4', 'A4', 'D5', 'F4'], // Bar 1 Dm
-  ['Bb3', 'F4', 'Bb4', 'D4'], // Bar 2 Bb
-  ['C4', 'G4', 'C5', 'E4'], // Bar 3 C
-  ['A3', 'E4', 'A4', 'C4'], // Bar 4 Am/A
-  ['D4', 'F4', 'A4', 'D5'], // Bar 5 Dm
-  ['Bb3', 'D4', 'F4', 'Bb4'], // Bar 6 Bb
-  ['G3', 'Bb3', 'C4', 'G4'], // Bar 7 Gm -> C
-  ['A3', 'E4', 'A4', 'D5'], // Bar 8 A -> D
+  ['D4', 'A4', 'D5', 'F4'],
+  ['Bb3', 'F4', 'Bb4', 'D4'],
+  ['C4', 'G4', 'C5', 'E4'],
+  ['A3', 'E4', 'A4', 'C4'],
+  ['D4', 'F4', 'A4', 'D5'],
+  ['Bb3', 'D4', 'F4', 'Bb4'],
+  ['G3', 'Bb3', 'C4', 'G4'],
+  ['A3', 'E4', 'A4', 'D5'],
 ];
 
-// High-energy Golden Dragon Form Remix (32-step triumphant loop!)
+// --- CHRISTMAS EDITION: 16-BIT WINTER VILLAGE HOLIDAY NINJA REMIX (64 steps) ---
+const XMAS_LEAD: StepNote[] = [
+  // Jingle-inspired bright 16-bit ninja melody in C major!
+  'E5', null, 'E5', null, 'E5', null, null, null, 'E5', null, 'E5', null, 'E5', null, null, null,
+  'E5', null, 'G5', null, 'C5', null, 'D5', null, 'E5', null, null, null, 'G5', null, null, null,
+  'F5', null, 'F5', null, 'F5', null, 'F5', null, 'F5', null, 'E5', null, 'E5', null, 'E5', 'E5',
+  'G5', null, 'G5', null, 'F5', null, 'D5', null, 'C5', null, 'E5', null, 'G5', null, null, null,
+];
+
+const XMAS_BASS: StepNote[] = [
+  'C2', null, 'G2', null, 'C2', null, 'G2', null, 'C2', null, 'G2', null, 'C2', null, 'E2', null,
+  'C2', null, 'G2', null, 'A2', null, 'G2', null, 'C2', null, 'E2', null, 'G2', null, 'C3', null,
+  'F2', null, 'C3', null, 'F2', null, 'A2', null, 'C2', null, 'G2', null, 'C2', null, 'E2', null,
+  'G2', null, 'D3', null, 'G2', null, 'B2', null, 'C2', null, 'G2', null, 'C2', null, null, null,
+];
+
+const XMAS_BELLS: string[][] = [
+  ['C5', 'E5', 'G5', 'C6'],
+  ['C5', 'G5', 'E5', 'C6'],
+  ['F5', 'A5', 'C6', 'A5'],
+  ['G5', 'B5', 'D6', 'C6'],
+];
+
+// --- FINAL BOSS: LORD GARMADON ONI BATTLE THEME (64 steps, intense C/D Phrygian) ---
+const BOSS_LEAD: StepNote[] = [
+  'D5', 'Eb5', 'D5', null, 'G5', null, 'Fs5', null, 'D5', 'Eb5', 'D5', null, 'Bb5', null, 'A5', null,
+  'G5', null, 'Fs5', 'G5', 'A5', null, 'G5', 'Eb5', 'D5', null, 'C5', 'D5', 'Eb5', null, 'D5', null,
+  'D6', null, 'C6', 'Bb5', 'A5', null, 'G5', 'Fs5', 'G5', null, 'A5', 'Bb5', 'A5', null, 'G5', null,
+  'Eb5', 'D5', 'Eb5', 'G5', 'Fs5', null, 'A5', null, 'D6', null, 'A5', 'Fs5', 'D5', null, null, null,
+];
+
+const BOSS_BASS: StepNote[] = [
+  'D2', 'D2', 'D3', 'D2', 'Eb2', 'Eb2', 'D2', 'D2', 'D2', 'D2', 'D3', 'D2', 'Bb1', 'Bb1', 'A1', 'A1',
+  'G2', 'G2', 'G3', 'G2', 'Eb2', 'Eb2', 'D2', 'D2', 'C2', 'C2', 'D2', 'D2', 'Eb2', 'D2', 'A1', 'A1',
+  'D2', 'D2', 'F2', 'D2', 'G2', 'G2', 'A2', 'G2', 'Bb1', 'Bb1', 'C2', 'Bb1', 'A1', 'A1', 'G2', 'A2',
+  'Eb2', 'Eb2', 'G2', 'Eb2', 'A1', 'A1', 'A2', 'A1', 'D2', 'D3', 'A1', 'D2', 'D2', null, 'A1', null,
+];
+
+// --- DRAGON FORM HYPER REMIX (32 steps) ---
 const DRAGON_LEAD: StepNote[] = [
   'D6', 'A5', 'F5', 'A5', 'D6', null, 'C6', 'A5', 'Bb5', 'G5', 'F5', 'G5', 'A5', null, 'D6', null,
   'C6', 'G5', 'E5', 'G5', 'C6', null, 'Bb5', 'A5', 'A5', 'F5', 'E5', 'F5', 'D6', null, 'A5', null,
@@ -118,6 +153,7 @@ export class MusicEngine {
   private muted = false;
   private playing = false;
   private dragonMode = false;
+  private theme: MusicThemeId = 'normal';
 
   private timerId: number | null = null;
   private nextNoteTime = 0;
@@ -139,6 +175,13 @@ export class MusicEngine {
   toggleMute(): boolean {
     this.muted = !this.muted;
     return this.muted;
+  }
+
+  setTheme(theme: MusicThemeId): void {
+    if (this.theme !== theme) {
+      this.theme = theme;
+      this.stepIndex = 0;
+    }
   }
 
   setDragonMode(active: boolean): void {
@@ -186,10 +229,15 @@ export class MusicEngine {
     const ctx = this.sfx.getContext();
     if (!ctx || ctx.state !== 'running') return;
 
-    const bpm = this.dragonMode ? 170 : 152;
-    const stepSec = 60 / bpm / 4; // 16th note duration
+    const bpm = this.dragonMode
+      ? 172
+      : this.theme === 'boss'
+        ? 164
+        : this.theme === 'christmas'
+          ? 148
+          : 152;
+    const stepSec = 60 / bpm / 4;
 
-    // If audio context jumped ahead (e.g., tab slept), resync smoothly
     if (this.nextNoteTime < ctx.currentTime - 0.15) {
       this.nextNoteTime = ctx.currentTime + 0.04;
     }
@@ -215,7 +263,48 @@ export class MusicEngine {
       if (bass && NOTE_FREQ[bass]) {
         this.playBass(ctx, NOTE_FREQ[bass], time, stepSec * 0.9, 0.055);
       }
-      this.scheduleDrums(ctx, step, time, true);
+      this.scheduleDrums(ctx, step, time, true, false);
+      return;
+    }
+
+    if (this.theme === 'christmas') {
+      const idx = step % XMAS_LEAD.length;
+      const lead = XMAS_LEAD[idx];
+      const bass = XMAS_BASS[idx];
+      const bar = Math.floor(idx / 16) % XMAS_BELLS.length;
+      const bellChord = XMAS_BELLS[bar];
+
+      if (lead && NOTE_FREQ[lead]) {
+        const isLong = XMAS_LEAD[(idx + 1) % XMAS_LEAD.length] === null;
+        this.playSynth(ctx, NOTE_FREQ[lead], time, stepSec * (isLong ? 1.8 : 0.9), 'square', 0.04);
+      }
+      // Sparkling holiday bell chime arpeggio
+      if (step % 2 === 0) {
+        const bellNote = bellChord[(step / 2) % bellChord.length];
+        if (bellNote && NOTE_FREQ[bellNote]) {
+          this.playSynth(ctx, NOTE_FREQ[bellNote], time, stepSec * 1.25, 'triangle', 0.032);
+        }
+      }
+      if (bass && NOTE_FREQ[bass]) {
+        this.playBass(ctx, NOTE_FREQ[bass], time, stepSec * 1.5, 0.048);
+      }
+      this.scheduleDrums(ctx, step, time, false, true);
+      return;
+    }
+
+    if (this.theme === 'boss') {
+      const idx = step % BOSS_LEAD.length;
+      const lead = BOSS_LEAD[idx];
+      const bass = BOSS_BASS[idx];
+
+      if (lead && NOTE_FREQ[lead]) {
+        this.playSynth(ctx, NOTE_FREQ[lead], time, stepSec * 1.35, 'sawtooth', 0.042);
+        this.playSynth(ctx, NOTE_FREQ[lead] * 0.5, time, stepSec * 1.1, 'square', 0.025);
+      }
+      if (bass && NOTE_FREQ[bass]) {
+        this.playBass(ctx, NOTE_FREQ[bass], time, stepSec * 0.92, 0.062);
+      }
+      this.scheduleDrums(ctx, step, time, true, false);
       return;
     }
 
@@ -225,13 +314,11 @@ export class MusicEngine {
     const bar = Math.floor(idx / 16) % KOTO_CHORDS.length;
     const kotoChord = KOTO_CHORDS[bar];
 
-    // 1. Heroic Ninja-Rock Pulse Lead
     if (lead && NOTE_FREQ[lead]) {
       const isLong = MAIN_LEAD[(idx + 1) % MAIN_LEAD.length] === null;
       this.playSynth(ctx, NOTE_FREQ[lead], time, stepSec * (isLong ? 1.85 : 0.92), 'square', 0.042);
     }
 
-    // 2. Eastern Koto Plucked Arpeggio on alternating 16th steps
     if (step % 2 === 0) {
       const kotoNote = kotoChord[(step / 2) % kotoChord.length];
       if (kotoNote && NOTE_FREQ[kotoNote]) {
@@ -239,13 +326,11 @@ export class MusicEngine {
       }
     }
 
-    // 3. Driving 16-bit Ninja-Rock Bass
     if (bass && NOTE_FREQ[bass]) {
       this.playBass(ctx, NOTE_FREQ[bass], time, stepSec * 1.5, 0.052);
     }
 
-    // 4. Crisp 16-bit Drums + Taiko Fills
-    this.scheduleDrums(ctx, step, time, false);
+    this.scheduleDrums(ctx, step, time, false, false);
   }
 
   private playSynth(
@@ -300,10 +385,15 @@ export class MusicEngine {
     osc.stop(time + duration + 0.015);
   }
 
-  private scheduleDrums(ctx: AudioContext, step: number, time: number, hyper: boolean): void {
+  private scheduleDrums(
+    ctx: AudioContext,
+    step: number,
+    time: number,
+    hyper: boolean,
+    sleighBells: boolean,
+  ): void {
     const beatPos = step % 16;
 
-    // Punchy Kick Drum on beats 1, 2.5, 3 (rock gallop!)
     if (beatPos === 0 || beatPos === 6 || beatPos === 8 || (hyper && beatPos === 14)) {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
@@ -318,15 +408,12 @@ export class MusicEngine {
       osc.stop(time + 0.11);
     }
 
-    // Crisp 16-bit Noise Snare on beats 2 and 4
     if (beatPos === 4 || beatPos === 12) {
-      this.playNoisePerc(ctx, time, 0.085, 1600, 0.045);
+      this.playNoisePerc(ctx, time, 0.085, sleighBells ? 4200 : 1600, 0.045);
     } else if (beatPos % 2 === 0) {
-      // Tight closed hi-hat pulse
-      this.playNoisePerc(ctx, time, 0.025, 5800, 0.016);
+      this.playNoisePerc(ctx, time, sleighBells ? 0.04 : 0.025, sleighBells ? 7800 : 5800, sleighBells ? 0.026 : 0.016);
     }
 
-    // Taiko-style dojo tom fill at the end of every 4th bar
     if (step % 64 >= 60) {
       const fillFreq = 190 - (step % 4) * 26;
       const osc = ctx.createOscillator();

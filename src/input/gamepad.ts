@@ -25,6 +25,7 @@ export interface DecodedGamepadState {
   confirm: boolean; // A / Cross (0)
   cancel: boolean; // B / Circle (1)
   spinjitzu: boolean; // A, B, X, Y, RB, RT (0, 1, 2, 3, 5, 7)
+  weapon: boolean; // X, Y, LT (2, 3, 6)
   start: boolean; // Start / Options / Plus (9)
   select: boolean; // Select / Back / Minus (8)
   prevChar: boolean; // LB / L1 (4)
@@ -84,6 +85,7 @@ export function decodeGamepadState(gp: GamepadLike): DecodedGamepadState {
   const b3 = isBtnPressed(gp, 3);
   const b4 = isBtnPressed(gp, 4);
   const b5 = isBtnPressed(gp, 5);
+  const b6 = isBtnPressed(gp, 6);
   const b7 = isBtnPressed(gp, 7);
   const b8 = isBtnPressed(gp, 8);
   const b9 = isBtnPressed(gp, 9);
@@ -93,6 +95,7 @@ export function decodeGamepadState(gp: GamepadLike): DecodedGamepadState {
     confirm: b0,
     cancel: b1,
     spinjitzu: b0 || b1 || b2 || b3 || b5 || b7,
+    weapon: b2 || b3 || b6,
     start: b9,
     select: b8,
     prevChar: b4,
@@ -103,6 +106,7 @@ export function decodeGamepadState(gp: GamepadLike): DecodedGamepadState {
 export interface GamepadCallbacks {
   onDirection: (dir: Exclude<Direction, 'NONE'>, isNewEdge: boolean) => void;
   onSpinjitzu: () => void;
+  onWeapon?: () => void;
   onConfirm: () => void;
   onCancel: () => void;
   onStart: () => void;
@@ -121,6 +125,7 @@ export class UsbGamepadManager {
     confirm: false,
     cancel: false,
     spinjitzu: false,
+    weapon: false,
     start: false,
     select: false,
     prevChar: false,
@@ -218,6 +223,7 @@ export class UsbGamepadManager {
         confirm: false,
         cancel: false,
         spinjitzu: false,
+        weapon: false,
         start: false,
         select: false,
         prevChar: false,
@@ -244,7 +250,9 @@ export class UsbGamepadManager {
     if (next.cancel && !prev.cancel) {
       this.callbacks.onCancel();
     }
-    if (next.spinjitzu && !prev.spinjitzu) {
+    if (next.weapon && !prev.weapon) {
+      this.callbacks.onWeapon?.();
+    } else if (next.spinjitzu && !prev.spinjitzu) {
       this.callbacks.onSpinjitzu();
     }
     if (next.prevChar && !prev.prevChar) {

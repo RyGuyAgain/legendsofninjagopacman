@@ -9,21 +9,69 @@ import type {
 } from '../types.ts';
 import { CARDINAL_DIRS, DIR_VECTORS, OPPOSITE_DIR, type Maze } from './maze.ts';
 
-export function createInitialMonsters(configs: MonsterConfig[]): MonsterEntity[] {
-  return configs.map((config) => ({
-    config,
-    x: config.lairSpawn.col,
-    y: config.lairSpawn.row,
-    dir: config.startsOutside ? 'LEFT' : 'UP',
-    mode: config.startsOutside ? 'SCATTER' : 'IN_LAIR',
-    previousActiveMode: 'SCATTER',
-    animTime: Math.random() * 2,
-    lairTimer: 0,
-    rebuildTimer: 0,
-    stunTimer: 0,
-    immuneToCurrentDragonForm: false,
-    lastDecisionTileKey: '',
-  }));
+function getDynamicScatterTarget(id: MonsterConfig['id'], maze: Maze): TilePos {
+  switch (id) {
+    case 'pyro':
+      return { col: maze.cols - 2, row: 1 };
+    case 'mutant':
+      return { col: 1, row: 1 };
+    case 'frost':
+      return { col: maze.cols - 2, row: maze.rows - 2 };
+    case 'quake':
+      return { col: 1, row: maze.rows - 2 };
+  }
+}
+
+function getDynamicLairSpawn(config: MonsterConfig, maze: Maze, isBossLevel: boolean): {
+  spawn: TilePos;
+  startsOutside: boolean;
+} {
+  const cx = maze.lairCenter.col;
+  const cy = maze.lairCenter.row;
+
+  // On the Final Boss level, Lord Garmadon claims the spot above the gate,
+  // so Pyro deploys from the lair shortly after start!
+  if (config.id === 'pyro') {
+    if (isBossLevel) {
+      return { spawn: { col: cx, row: cy }, startsOutside: false };
+    }
+    return {
+      spawn: { col: maze.gateTile.col, row: maze.gateTile.row - 1 },
+      startsOutside: true,
+    };
+  }
+  if (config.id === 'mutant') {
+    return { spawn: { col: cx - 1, row: cy }, startsOutside: false };
+  }
+  if (config.id === 'frost') {
+    return { spawn: { col: cx, row: cy }, startsOutside: false };
+  }
+  return { spawn: { col: cx + 1, row: cy }, startsOutside: false };
+}
+
+export function createInitialMonsters(configs: MonsterConfig[], maze: Maze): MonsterEntity[] {
+  const isBossLevel = Boolean(maze.config.isBossLevel);
+  return configs.map((config) => {
+    const { spawn, startsOutside } = getDynamicLairSpawn(config, maze, isBossLevel);
+    const scatterTarget = getDynamicScatterTarget(config.id, maze);
+    return {
+      config,
+      scatterTarget,
+      lairSpawn: spawn,
+      x: spawn.col,
+      y: spawn.row,
+      dir: startsOutside ? 'LEFT' : 'UP',
+      mode: startsOutside ? 'SCATTER' : 'IN_LAIR',
+      previousActiveMode: 'SCATTER',
+      animTime: Math.random() * 2,
+      lairTimer: 0,
+      rebuildTimer: 0,
+      stunTimer: 0,
+      frozenTimer: 0,
+      immuneToCurrentDragonForm: false,
+      lastDecisionTileKey: '',
+    };
+  });
 }
 
 export function triggerMonstersFrightened(monsters: MonsterEntity[]): void {
@@ -35,6 +83,7 @@ export function triggerMonstersFrightened(monsters: MonsterEntity[]): void {
       }
       m.mode = 'FRIGHTENED';
       m.stunTimer = 0;
+      m.frozenTimer = 0;
       const rev = OPPOSITE_DIR[m.dir];
       if (rev !== 'NONE') {
         m.dir = rev;
@@ -91,14 +140,14 @@ function getChaseTarget(
       return { col: pCol, row: pRow };
 
     case 'mutant':
-      // Mutation Monster (Pinky): cunning ambusher targeting 4 tiles ahead of Lloyd
+      // Mutation Monster (Pinky): cunning ambusher targeting 4 tiles ahead of the ninja
       return {
         col: pCol + vec.dx * 4,
         row: pRow + vec.dy * 4,
       };
 
     case 'frost': {
-      // Ice (Inky): vector flanker using Pyro's position + 2 tiles ahead of Lloyd
+      // Ice (Inky): vector flanker using Pyro's position + 2 tiles ahead of the ninja
       const pivotCol = pCol + vec.dx * 2;
       const pivotRow = pRow + vec.dy * 2;
       const pyroCol = pyro ? Math.round(pyro.x) : pCol;
@@ -116,7 +165,7 @@ function getChaseTarget(
       if (dx * dx + dy * dy > 36) {
         return { col: pCol, row: pRow };
       }
-      return monster.config.scatterTarget;
+      return monster.scatterTarget;
     }
   }
 }
@@ -138,7 +187,6 @@ function chooseDirectionAtTile(
     const nextCol = tileCol + v.dx;
     const nextRow = tileRow + v.dy;
     if (maze.isWalkableForMonster(nextCol, nextRow, canUseGate)) {
-      // Prevent active non-eaten monsters from wandering back down through the gate into the lair
       if (!canUseGate && maze.getTile(nextCol, nextRow) === 'GATE') continue;
       validDirs.push(d);
     }
@@ -151,10 +199,9 @@ function chooseDirectionAtTile(
   const nonReverse = validDirs.filter((d) => d !== opposite);
   const candidates = nonReverse.length > 0 ? nonReverse : validDirs;
 
-  // Frightened monsters flee away from Lloyd with a bit of erratic arcade randomness
+  // Frightened monsters flee away from the ninja with slight arcade randomness
   if (monster.mode === 'FRIGHTENED') {
     if (candidates.length === 1) return candidates[0];
-    // 70% chance pick the direction maximizing distance from Lloyd; 30% pick randomly
     if (Math.random() < 0.7) {
       let bestDir = candidates[0];
       let maxDist = -1;
@@ -178,7 +225,7 @@ function chooseDirectionAtTile(
   if (monster.mode === 'EATEN') {
     target = { col: maze.gateTile.col, row: maze.gateTile.row - 1 };
   } else if (monster.mode === 'SCATTER') {
-    target = monster.config.scatterTarget;
+    target = monster.scatterTarget;
   } else {
     target = getChaseTarget(monster, player, pyro);
   }
@@ -210,14 +257,22 @@ export function updateMonsters(params: {
 }): void {
   const { monsters, maze, level, difficulty, player, globalMode, eatenStuds, dt } = params;
   const speedScale = difficulty.monsterSpeedMultiplier;
-  const releaseScale = difficulty.lairReleaseDelayMultiplier;
+  const levelReleaseScale = level.monsterReleaseScale ?? 1.0;
+  const releaseScale = difficulty.lairReleaseDelayMultiplier * levelReleaseScale;
   const pyro = monsters.find((m) => m.config.id === 'pyro');
   const gateAboveRow = maze.gateTile.row - 1;
 
   for (const m of monsters) {
     m.animTime += dt;
 
-    // Stunned briefly from Spinjitzu knockback
+    // Frozen solid by Zane's Cryo Beam
+    if (m.frozenTimer > 0) {
+      m.frozenTimer = Math.max(0, m.frozenTimer - dt);
+      if (m.stunTimer > 0) m.stunTimer = Math.max(0, m.stunTimer - dt);
+      continue;
+    }
+
+    // Stunned briefly from Spinjitzu or Elemental Weapon hit
     if (m.stunTimer > 0) {
       m.stunTimer = Math.max(0, m.stunTimer - dt);
       continue;
@@ -235,9 +290,11 @@ export function updateMonsters(params: {
         }
       } else {
         m.lairTimer += dt;
-        m.y = m.config.lairSpawn.row + Math.sin(m.animTime * 6) * 0.2;
+        m.y = m.lairSpawn.row + Math.sin(m.animTime * 6) * 0.2;
+        const baseDelay = level.isBossLevel && m.config.id === 'pyro' ? 2.5 : m.config.releaseDelay;
+        const bossDelayBoost = level.isBossLevel ? 1.8 : 1.0;
         if (
-          m.lairTimer >= m.config.releaseDelay * releaseScale ||
+          m.lairTimer >= baseDelay * releaseScale * bossDelayBoost ||
           eatenStuds >= Math.round(m.config.releaseStudThreshold * releaseScale)
         ) {
           m.mode = 'EXITING';
@@ -300,6 +357,10 @@ export function updateMonsters(params: {
 
     // 4. Standard tile-grid navigation (SCATTER, CHASE, FRIGHTENED, EATEN outside lair)
     let speed = level.monsterBaseSpeed * speedScale;
+    if (level.isBossLevel && m.mode !== 'EATEN' && m.mode !== 'FRIGHTENED') {
+      // Slightly tempered minion speed during the Final Boss showdown so Garmadon shines
+      speed *= 0.88;
+    }
     if (m.mode === 'EATEN') {
       speed = level.monsterEatenSpeed;
     } else if (m.mode === 'FRIGHTENED') {
@@ -318,7 +379,6 @@ export function updateMonsters(params: {
       const curRow = Math.round(m.y);
       const tileKey = `${curCol},${curRow}`;
 
-      // Distance from current position to the upcoming center in current direction
       const distToCenterX = vec.dx !== 0 ? (curCol - m.x) * vec.dx : 0;
       const distToCenterY = vec.dy !== 0 ? (curRow - m.y) * vec.dy : 0;
       const distToCenter = Math.max(distToCenterX, distToCenterY);
@@ -327,14 +387,12 @@ export function updateMonsters(params: {
         distToCenter >= -0.001 && distToCenter <= remaining + 0.001;
 
       if (atOrCrossingCenter && m.lastDecisionTileKey !== tileKey) {
-        // Snap cleanly to tile center
         const travel = Math.max(0, distToCenter);
         m.x = curCol;
         m.y = curRow;
         remaining -= travel;
         m.lastDecisionTileKey = tileKey;
 
-        // If EATEN just landed right above the gate, drop straight inside on next tick
         if (m.mode === 'EATEN' && curCol === maze.gateTile.col && curRow === gateAboveRow) {
           m.dir = 'DOWN';
           break;
@@ -342,7 +400,6 @@ export function updateMonsters(params: {
 
         m.dir = chooseDirectionAtTile(m, curCol, curRow, maze, player, pyro);
       } else {
-        // Move forward, clamping safely if wall is ahead
         const nextCol = curCol + vec.dx;
         const nextRow = curRow + vec.dy;
         const canUseGate = m.mode === 'EATEN';
@@ -361,7 +418,6 @@ export function updateMonsters(params: {
         }
       }
 
-      // Wrap smoothly through side tunnels
       const wrappedX = maze.wrapContinuousX(m.x, m.y);
       if (wrappedX !== m.x) {
         m.x = wrappedX;

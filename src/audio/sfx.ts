@@ -1,3 +1,5 @@
+import type { ElementalWeaponKind } from '../types.ts';
+
 /**
  * Procedural 16-bit Ninja Arcade Chiptune Synthesizer (Web Audio API).
  * Also shares its unlocked AudioContext with the 16-bit BGM sequencer.
@@ -123,6 +125,71 @@ export class SoundEngine {
     const spinNotes = [440, 587.33, 659.25, 880, 1174.66, 880, 1318.5];
     spinNotes.forEach((n, idx) => {
       this.tone(n, n * 1.12, 0.075, 'square', 0.07, idx * 0.045);
+    });
+  }
+
+  playElementalWeapon(kind: ElementalWeaponKind): void {
+    switch (kind) {
+      case 'FIREBALL':
+        this.noiseBurst(0.32, 340, 0.14, 0);
+        this.tone(240, 540, 0.14, 'sawtooth', 0.09, 0);
+        this.tone(540, 140, 0.24, 'sawtooth', 0.08, 0.1);
+        break;
+      case 'CHAIN_LIGHTNING':
+        this.noiseBurst(0.18, 2200, 0.11, 0);
+        [1320, 980, 1560, 1180, 1760].forEach((f, i) => {
+          this.tone(f, f * 0.72, 0.055, 'square', 0.08, i * 0.04);
+        });
+        break;
+      case 'QUAKE_SLAM':
+        this.tone(135, 38, 0.38, 'triangle', 0.16, 0);
+        this.tone(92, 32, 0.34, 'sawtooth', 0.1, 0.02);
+        this.noiseBurst(0.36, 180, 0.14, 0.02);
+        break;
+      case 'CRYO_BEAM':
+        [880, 1174.66, 1567.98, 2093].forEach((f, i) => {
+          this.tone(f, f * 1.05, 0.13, 'triangle', 0.075, i * 0.04);
+        });
+        this.noiseBurst(0.24, 3200, 0.07, 0.02);
+        break;
+      case 'TIDAL_SURGE':
+        this.noiseBurst(0.42, 460, 0.13, 0);
+        this.tone(260, 520, 0.18, 'triangle', 0.09, 0);
+        this.tone(520, 220, 0.22, 'triangle', 0.08, 0.16);
+        break;
+      case 'ENERGY_ORB':
+        [440, 587.33, 880, 1174.66].forEach((f, i) => {
+          this.tone(f, f * 1.08, 0.14, 'square', 0.075, i * 0.04);
+        });
+        this.tone(220, 440, 0.22, 'triangle', 0.09, 0.02);
+        break;
+      case 'OBJECT_DISC':
+        this.tone(520, 880, 0.12, 'square', 0.08, 0);
+        this.tone(880, 480, 0.14, 'square', 0.075, 0.11);
+        this.noiseBurst(0.22, 900, 0.08, 0.02);
+        break;
+    }
+  }
+
+  playBossAttack(): void {
+    this.tone(185, 82, 0.26, 'sawtooth', 0.11, 0);
+    this.tone(311, 155, 0.22, 'square', 0.07, 0.04);
+    this.noiseBurst(0.18, 420, 0.08, 0.02);
+  }
+
+  playBossHit(): void {
+    this.noiseBurst(0.18, 680, 0.13, 0);
+    this.tone(196, 392, 0.12, 'square', 0.1, 0);
+    this.tone(392, 587.33, 0.16, 'triangle', 0.11, 0.08);
+  }
+
+  playBossDefeat(): void {
+    this.noiseBurst(0.55, 320, 0.16, 0);
+    this.tone(146.83, 45, 0.55, 'sawtooth', 0.14, 0);
+    const fanfare = [392, 493.88, 587.33, 783.99, 987.77, 1174.66];
+    fanfare.forEach((n, i) => {
+      this.tone(n, n * 1.02, 0.24, 'square', 0.09, 0.25 + i * 0.1);
+      this.tone(n * 0.5, n * 0.5, 0.24, 'triangle', 0.08, 0.25 + i * 0.1);
     });
   }
 

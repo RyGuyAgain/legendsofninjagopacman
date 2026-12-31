@@ -13,7 +13,7 @@
   </head>
   <body>
     <main class="arcade-shell">
-      <!-- Top Arcade HUD (compact single-row fit) -->
+      <!-- Top Arcade HUD -->
       <header class="hud-bar" aria-label="Game Status">
         <div class="hud-stat">
           <span class="hud-label">SCORE</span>
@@ -24,7 +24,7 @@
           <span id="hud-high" class="hud-value">000000</span>
         </div>
         <div class="hud-stat hud-level">
-          <span id="hud-level-tag" class="hud-label">LEVEL 1</span>
+          <span id="hud-level-tag" class="hud-label">LVL 1/11</span>
           <span id="hud-level-name" class="hud-value jade">MONASTERY</span>
         </div>
         <div class="hud-stat hud-lives-wrap">
@@ -50,6 +50,17 @@
         </div>
       </header>
 
+      <!-- Final Boss Health Bar (Visible during Level 11 Lord Garmadon Fight) -->
+      <div id="boss-hud" class="boss-hud hidden" aria-label="Lord Garmadon Health">
+        <div class="boss-hud-head">
+          <span id="boss-name-label" class="boss-title">FINAL BOSS: LORD GARMADON</span>
+          <span id="boss-hp-text" class="boss-hp-text">HP 8/8</span>
+        </div>
+        <div class="boss-meter">
+          <div id="boss-hp-fill" class="boss-meter-fill" style="width: 100%"></div>
+        </div>
+      </div>
+
       <!-- Main 32-Bit Maze Stage + Overlays -->
       <section id="stage-frame" class="stage-frame">
         <canvas
@@ -61,31 +72,27 @@
 
         <!-- TITLE SCREEN OVERLAY -->
         <div id="overlay-title" class="overlay-panel">
-          <div class="title-badge">32-BIT SHOW EDITION · 16-BIT OST</div>
+          <div class="title-badge">11 LEVELS · 7 NINJAS · XMAS &amp; GARMADON BOSS</div>
           <h1 class="game-title">
             <span class="title-ninjago">LEGENDS OF NINJAGO</span>
             <span class="title-pacman">PAC-MAN</span>
           </h1>
 
-          <div class="section-heading">SELECT NINJA</div>
+          <div class="section-heading">SELECT NINJA &amp; ELEMENTAL WEAPON</div>
           <div id="character-roster" class="character-roster"></div>
 
-          <div class="section-heading">ELEMENTAL MONSTERS</div>
-          <div id="monster-roster" class="monster-roster"></div>
+          <div id="selected-ninja-info" class="selected-ninja-info">
+            <canvas id="selected-dragon-preview" class="selected-dragon-preview"></canvas>
+            <div class="selected-ninja-text">
+              <div id="selected-weapon-title" class="weapon-title">GOLDEN ENERGY BLAST</div>
+              <div id="selected-weapon-desc" class="weapon-desc">Radiant blast + emerald shockburst</div>
+            </div>
+          </div>
 
-          <div class="how-to-play">
-            <div class="tip-row">
-              <span class="key-cap">KEYS / USB PAD</span>
-              <span>Move (Arrows, WASD, D-Pad / Stick)</span>
-            </div>
-            <div class="tip-row">
-              <span class="key-cap gold-cap">DRAGON HEAD</span>
-              <span>Transform into Dragon Form</span>
-            </div>
-            <div class="tip-row">
-              <span class="key-cap jade-cap">SPACE / A·B·X·Y</span>
-              <span>Spinjitzu Dash in Dragon Form</span>
-            </div>
+          <div class="section-heading">SELECT STARTING LEVEL (MAPS GROW BIGGER!)</div>
+          <div id="level-picker" class="level-picker" role="group" aria-label="Select Level"></div>
+          <div id="selected-level-meta" class="selected-level-meta">
+            LEVEL 1 · MONASTERY COURTYARD · 19×21
           </div>
 
           <div class="section-heading">DIFFICULTY</div>
@@ -100,6 +107,23 @@
             </button>
           </div>
 
+          <div class="how-to-play">
+            <div class="tip-row">
+              <span class="key-cap">ARROWS / WASD</span>
+              <span>Move (or USB Gamepad D-Pad / Stick)</span>
+            </div>
+            <div class="tip-row">
+              <span class="key-cap elem-cap">E / F / SPACE</span>
+              <span>Fire Elemental Power Special Weapon</span>
+            </div>
+            <div class="tip-row">
+              <span class="key-cap gold-cap">DRAGON HEAD</span>
+              <span>Dragon Form + Spinjitzu Dash [SPACE]</span>
+            </div>
+          </div>
+
+          <div id="monster-roster" class="monster-roster"></div>
+
           <button id="btn-start" class="pixel-btn primary-btn" type="button">
             PLAY LEVEL 1
           </button>
@@ -111,18 +135,18 @@
           <p class="overlay-sub">Catch your breath, Ninja.</p>
           <div class="overlay-buttons">
             <button id="btn-resume" class="pixel-btn primary-btn" type="button">RESUME</button>
-            <button id="btn-restart-pause" class="pixel-btn secondary-btn" type="button">RESTART</button>
-            <button id="btn-title-pause" class="pixel-btn secondary-btn" type="button">CHANGE NINJA</button>
+            <button id="btn-restart-pause" class="pixel-btn secondary-btn" type="button">RESTART LEVEL</button>
+            <button id="btn-title-pause" class="pixel-btn secondary-btn" type="button">TITLE / NINJAS</button>
           </div>
         </div>
 
-        <!-- LEVEL CLEAR OVERLAY -->
+        <!-- LEVEL CLEAR OVERLAY (Levels 1..10) -->
         <div id="overlay-win" class="overlay-panel hidden">
-          <div class="title-badge jade-badge">LEVEL 1 COMPLETE!</div>
-          <h2 class="overlay-title gold">MONASTERY SAVED!</h2>
+          <div id="win-badge" class="title-badge jade-badge">LEVEL 1 COMPLETE!</div>
+          <h2 id="win-heading" class="overlay-title gold">MONASTERY SAVED!</h2>
           <div class="result-grid">
             <div class="result-item">
-              <span>FINAL SCORE</span>
+              <span>TOTAL SCORE</span>
               <strong id="win-score" class="gold">0</strong>
             </div>
             <div class="result-item">
@@ -130,13 +154,42 @@
               <strong id="win-monsters" class="jade">0</strong>
             </div>
           </div>
-          <p class="overlay-sub">Clear bonus +1000 pts awarded! Try switching Ninja or Ninja Speed mode.</p>
+          <p id="win-next-info" class="overlay-sub">
+            NEXT: LEVEL 2 · BAMBOO DOJO (21×21)
+          </p>
           <div class="overlay-buttons">
-            <button id="btn-play-again-win" class="pixel-btn primary-btn" type="button">
-              PLAY AGAIN
+            <button id="btn-next-level" class="pixel-btn primary-btn" type="button">
+              NEXT LEVEL ▶
             </button>
             <button id="btn-title-win" class="pixel-btn secondary-btn" type="button">
               CHANGE NINJA
+            </button>
+          </div>
+        </div>
+
+        <!-- GRAND VICTORY OVERLAY (Defeated Final Boss Lord Garmadon!) -->
+        <div id="overlay-victory" class="overlay-panel hidden">
+          <div class="title-badge boss-badge">FINAL BOSS DEFEATED!</div>
+          <h2 class="overlay-title gold">NINJAGO SAVED!</h2>
+          <p class="overlay-sub">
+            You vanquished Lord Garmadon and mastered the Elemental Powers!
+          </p>
+          <div class="result-grid">
+            <div class="result-item">
+              <span>FINAL SCORE</span>
+              <strong id="victory-score" class="gold">0</strong>
+            </div>
+            <div class="result-item">
+              <span>HIGH SCORE</span>
+              <strong id="victory-high" class="jade">0</strong>
+            </div>
+          </div>
+          <div class="overlay-buttons">
+            <button id="btn-play-again-victory" class="pixel-btn primary-btn" type="button">
+              PLAY FROM LEVEL 1
+            </button>
+            <button id="btn-title-victory" class="pixel-btn secondary-btn" type="button">
+              TITLE SCREEN
             </button>
           </div>
         </div>
@@ -154,10 +207,10 @@
               <strong id="over-high" class="jade">0</strong>
             </div>
           </div>
-          <p class="overlay-sub">The Elemental Monsters overran the courtyard.</p>
+          <p id="over-sub" class="overlay-sub">The Elemental Monsters overran the courtyard.</p>
           <div class="overlay-buttons">
             <button id="btn-play-again-over" class="pixel-btn primary-btn" type="button">
-              TRY AGAIN
+              RETRY LEVEL
             </button>
             <button id="btn-title-over" class="pixel-btn secondary-btn" type="button">
               CHANGE NINJA
@@ -166,8 +219,8 @@
         </div>
       </section>
 
-      <!-- Bottom Dragon Form & Spinjitzu Power Bar -->
-      <footer class="power-bar" aria-label="Dragon Form and Spinjitzu Status">
+      <!-- Bottom Dragon Form, Elemental Special Weapon & Spinjitzu Power Bar -->
+      <footer class="power-bar" aria-label="Dragon Form, Elemental Power, and Spinjitzu Status">
         <div class="gauge-group">
           <div class="gauge-header">
             <span class="hud-label">DRAGON FORM</span>
@@ -183,7 +236,15 @@
           </div>
         </div>
 
-        <button id="btn-spinjitzu-hud" class="spinjitzu-pill locked" type="button">
+        <button id="btn-weapon-hud" class="power-pill weapon-pill ready" type="button" title="Fire Elemental Special Weapon (E / F)">
+          <span id="weapon-hud-title" class="spin-title">ENERGY ORB</span>
+          <span id="weapon-hud-sub" class="spin-sub">READY! [E]</span>
+          <div class="mini-meter">
+            <div id="weapon-hud-fill" class="mini-meter-fill" style="width: 100%"></div>
+          </div>
+        </button>
+
+        <button id="btn-spinjitzu-hud" class="power-pill spinjitzu-pill locked" type="button" title="Spinjitzu Tornado Dash in Dragon Form (Space)">
           <span class="spin-title">SPINJITZU</span>
           <span id="spin-sub" class="spin-sub">EAT DRAGON HEAD</span>
         </button>
@@ -198,10 +259,16 @@
           <button class="dpad-btn dpad-right" data-dir="RIGHT" type="button" aria-label="Right">▶</button>
           <button class="dpad-btn dpad-down" data-dir="DOWN" type="button" aria-label="Down">▼</button>
         </div>
-        <button id="btn-touch-spinjitzu" class="touch-spin-btn locked" type="button">
-          <span>SPINJITZU!</span>
-          <small>DRAGON DASH</small>
-        </button>
+        <div class="touch-action-pair">
+          <button id="btn-touch-weapon" class="touch-action-btn weapon-touch ready" type="button">
+            <span id="touch-weapon-label">POWER!</span>
+            <small>ELEMENTAL</small>
+          </button>
+          <button id="btn-touch-spinjitzu" class="touch-action-btn touch-spin-btn locked" type="button">
+            <span>SPINJITZU!</span>
+            <small>DRAGON DASH</small>
+          </button>
+        </div>
       </section>
     </main>
 

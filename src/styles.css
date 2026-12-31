@@ -15,6 +15,11 @@
   --text: #eef4ff;
   --muted: #8ea1c7;
   --font-pixel: 'Press Start 2P', 'Courier New', monospace;
+  --ninja-primary: #f2be22;
+  --ninja-highlight: #fff3a1;
+  --ninja-accent: #18b863;
+  --weapon-color: #18b863;
+  --weapon-highlight: #fff4a3;
 }
 
 * {
@@ -42,15 +47,15 @@ body {
 }
 
 .arcade-shell {
-  width: min(100vw, 660px);
+  width: min(100vw, 780px);
   height: 100dvh;
   padding: 6px 10px 8px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
 }
 
-/* Top HUD Bar — Compact Single-Row Beveled Monastery Panel */
+/* Top HUD Bar */
 .hud-bar {
   flex: 0 0 auto;
   display: flex;
@@ -120,6 +125,76 @@ body {
   flex-shrink: 0;
 }
 
+/* Final Boss Lord Garmadon HP Banner */
+.boss-hud {
+  flex: 0 0 auto;
+  padding: 5px 9px;
+  background: linear-gradient(90deg, #1b0a2e 0%, #2d0d3d 50%, #1b0a2e 100%);
+  border: 2px solid #9333ea;
+  box-shadow: 0 0 16px rgba(147, 51, 234, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.boss-hud.enraged {
+  border-color: #ff1e3c;
+  box-shadow: 0 0 20px rgba(255, 30, 60, 0.6);
+}
+
+.boss-hud.hidden {
+  display: none;
+}
+
+.boss-hud-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 7px;
+}
+
+.boss-title {
+  color: #f5d0fe;
+  text-shadow: 0 1px 0 #3b0764;
+}
+
+.boss-hud.enraged .boss-title {
+  color: #fda4af;
+}
+
+.boss-hp-text {
+  color: #fde047;
+}
+
+.boss-meter {
+  height: 10px;
+  background: #0d0617;
+  border: 2px solid #581c87;
+  padding: 1px;
+}
+
+.boss-meter-fill {
+  height: 100%;
+  background: repeating-linear-gradient(
+    90deg,
+    #e879f9 0px,
+    #9333ea 10px,
+    #6b21a8 10px,
+    #6b21a8 12px
+  );
+  transition: width 0.14s ease-out;
+}
+
+.boss-hud.enraged .boss-meter-fill {
+  background: repeating-linear-gradient(
+    90deg,
+    #fda4af 0px,
+    #ef4444 10px,
+    #991b1b 10px,
+    #991b1b 12px
+  );
+}
+
 /* Pixel LEGO Buttons */
 .pixel-btn {
   font-family: var(--font-pixel);
@@ -166,12 +241,339 @@ body {
   color: #ff9c9c;
 }
 
-/* Difficulty Picker on Title Screen */
+.primary-btn {
+  padding: 10px 18px;
+  font-size: 10px;
+  color: #161103;
+  background: linear-gradient(180deg, #ffe26a 0%, #f2be22 65%, #c98c0e 100%);
+  border: 3px solid #fff6bd;
+  box-shadow:
+    inset 0 -3px 0 #9b6406,
+    0 4px 0 #4f3103,
+    0 0 18px rgba(242, 190, 34, 0.35);
+}
+
+.secondary-btn {
+  padding: 9px 14px;
+  font-size: 9px;
+}
+
+/* Stage Canvas Frame */
+.stage-frame {
+  flex: 1 1 auto;
+  min-height: 0;
+  position: relative;
+  width: 100%;
+  background: #080c17;
+  border: 3px solid var(--brick-border);
+  box-shadow:
+    inset 0 0 0 2px #0f1629,
+    0 0 0 2px #050811,
+    0 10px 26px rgba(0, 0, 0, 0.65);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  overflow: hidden;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.stage-frame.dragon-active {
+  border-color: var(--ninja-primary);
+  box-shadow:
+    0 0 0 2px #362506,
+    0 0 26px var(--ninja-primary);
+}
+
+.stage-frame.spinjitzu-active {
+  border-color: var(--ninja-accent);
+  box-shadow:
+    0 0 0 2px #0d5c33,
+    0 0 34px var(--ninja-accent);
+}
+
+.stage-frame.christmas-theme {
+  border-color: #22c55e;
+  box-shadow:
+    inset 0 0 0 2px #14532d,
+    0 0 24px rgba(220, 38, 38, 0.35);
+}
+
+.stage-frame.boss-theme {
+  border-color: #9333ea;
+  box-shadow:
+    inset 0 0 0 2px #3b0764,
+    0 0 26px rgba(147, 51, 234, 0.45);
+}
+
+#game-canvas {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* Arcade Overlay Panels */
+.overlay-panel {
+  position: absolute;
+  inset: 0;
+  background: rgba(7, 11, 22, 0.93);
+  backdrop-filter: blur(2px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 10px 12px 12px;
+  text-align: center;
+  z-index: 10;
+  overflow-y: auto;
+}
+
+#overlay-pause,
+#overlay-win,
+#overlay-victory,
+#overlay-gameover {
+  justify-content: center;
+  gap: 10px;
+}
+
+.overlay-panel.hidden {
+  display: none;
+}
+
+.title-badge {
+  font-size: 6px;
+  padding: 4px 8px;
+  background: #23335c;
+  border: 2px solid var(--gold);
+  color: var(--gold-bright);
+  letter-spacing: 0.05em;
+}
+
+.jade-badge {
+  border-color: var(--jade);
+  color: var(--jade-bright);
+}
+
+.boss-badge {
+  background: #3b0764;
+  border-color: #f43f5e;
+  color: #fde047;
+}
+
+.xmas-badge {
+  background: #14532d;
+  border-color: #ef4444;
+  color: #fef08a;
+}
+
+.game-title {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  line-height: 1.15;
+}
+
+.title-ninjago {
+  font-size: clamp(11px, 2.3vw, 15px);
+  color: var(--gold-bright);
+  text-shadow:
+    0 3px 0 #9b6406,
+    0 0 14px rgba(242, 190, 34, 0.45);
+}
+
+.title-pacman {
+  font-size: clamp(15px, 3.2vw, 21px);
+  color: var(--jade-bright);
+  text-shadow:
+    0 3px 0 #0b5930,
+    0 0 14px rgba(24, 184, 99, 0.4);
+}
+
+.section-heading {
+  font-size: 6.5px;
+  color: var(--muted);
+  letter-spacing: 0.08em;
+  margin-top: 2px;
+}
+
+/* 7-Ninja Compact Character Roster Cards */
+.character-roster {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  width: min(100%, 620px);
+}
+
+.char-card {
+  font-family: var(--font-pixel);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 5px 4px;
+  background: #141d36;
+  border: 2px solid var(--brick-border);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.1);
+  color: inherit;
+  cursor: pointer;
+  transition: transform 0.08s ease, border-color 0.12s ease, filter 0.12s ease;
+}
+
+.char-card:hover {
+  filter: brightness(1.16);
+}
+
+.char-card:active {
+  transform: translateY(1px);
+}
+
+.char-card.selected {
+  border-color: var(--card-primary, var(--gold));
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, #16203a 100%);
+  box-shadow:
+    inset 0 2px 0 var(--card-highlight, var(--gold-bright)),
+    0 0 12px var(--card-primary, rgba(242, 190, 34, 0.4));
+}
+
+.char-card canvas {
+  image-rendering: pixelated;
+  height: 40px;
+  width: auto;
+}
+
+.char-name {
+  font-size: 6.5px;
+  color: var(--card-highlight, var(--gold-bright));
+  line-height: 1.2;
+}
+
+.char-weapon-badge {
+  font-size: 5.5px;
+  padding: 2px 4px;
+  background: #0d1426;
+  border: 1px solid var(--card-accent, #41588c);
+  color: var(--text);
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Selected Ninja Weapon Detail Banner */
+.selected-ninja-info {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: min(100%, 620px);
+  padding: 5px 10px;
+  background: rgba(18, 28, 52, 0.92);
+  border: 2px solid var(--ninja-primary);
+  box-shadow: 0 0 10px rgba(242, 190, 34, 0.18);
+}
+
+.selected-dragon-preview {
+  image-rendering: pixelated;
+  height: 36px;
+  width: auto;
+  flex-shrink: 0;
+}
+
+.selected-ninja-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  text-align: left;
+}
+
+.weapon-title {
+  font-size: 7.5px;
+  color: var(--weapon-highlight);
+}
+
+.weapon-desc {
+  font-size: 6px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+/* 11-Level Picker Grid */
+.level-picker {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  width: min(100%, 620px);
+}
+
+.lvl-btn {
+  font-family: var(--font-pixel);
+  font-size: 7px;
+  padding: 5px 7px;
+  background: #141d36;
+  border: 2px solid var(--brick-border);
+  color: var(--muted);
+  cursor: pointer;
+  transition: filter 0.1s ease, transform 0.06s ease;
+}
+
+.lvl-btn:hover {
+  filter: brightness(1.18);
+}
+
+.lvl-btn.selected {
+  border-color: var(--gold-bright);
+  background: #2f2710;
+  color: var(--gold-bright);
+  box-shadow: 0 0 10px rgba(242, 190, 34, 0.35);
+}
+
+.lvl-btn.xmas-btn {
+  border-color: #22c55e;
+  background: #0f3620;
+  color: #bbf7d0;
+}
+
+.lvl-btn.xmas-btn.selected {
+  border-color: #ef4444;
+  background: linear-gradient(180deg, #991b1b 0%, #14532d 100%);
+  color: #fef08a;
+  box-shadow: 0 0 12px rgba(239, 68, 68, 0.5);
+}
+
+.lvl-btn.boss-btn {
+  border-color: #9333ea;
+  background: #2b0f47;
+  color: #f5d0fe;
+}
+
+.lvl-btn.boss-btn.selected {
+  border-color: #ff1e3c;
+  background: linear-gradient(180deg, #581c87 0%, #4c0519 100%);
+  color: #fde047;
+  box-shadow: 0 0 14px rgba(255, 30, 60, 0.55);
+}
+
+.selected-level-meta {
+  font-size: 6.5px;
+  color: var(--jade-bright);
+  letter-spacing: 0.04em;
+}
+
+/* Difficulty Picker */
 .difficulty-picker {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
-  width: min(100%, 470px);
+  width: min(100%, 480px);
 }
 
 .diff-btn {
@@ -180,12 +582,11 @@ body {
   flex-direction: column;
   align-items: center;
   gap: 3px;
-  padding: 6px 8px;
+  padding: 5px 8px;
   background: #141d36;
   border: 2px solid var(--brick-border);
   color: var(--muted);
   cursor: pointer;
-  transition: transform 0.06s ease, filter 0.1s ease;
 }
 
 .diff-btn:hover {
@@ -207,303 +608,25 @@ body {
 }
 
 .diff-name {
-  font-size: 8px;
+  font-size: 7.5px;
 }
 
 .diff-sub {
-  font-size: 6px;
+  font-size: 5.5px;
   opacity: 0.85;
-}
-
-.primary-btn {
-  padding: 11px 20px;
-  font-size: 11px;
-  color: #161103;
-  background: linear-gradient(180deg, #ffe26a 0%, #f2be22 65%, #c98c0e 100%);
-  border: 3px solid #fff6bd;
-  box-shadow:
-    inset 0 -3px 0 #9b6406,
-    0 4px 0 #4f3103,
-    0 0 18px rgba(242, 190, 34, 0.35);
-}
-
-.secondary-btn {
-  padding: 10px 16px;
-  font-size: 10px;
-}
-
-/* Stage Canvas Frame — Flexes cleanly so bottom bar is NEVER clipped */
-.stage-frame {
-  flex: 1 1 auto;
-  min-height: 0;
-  position: relative;
-  width: 100%;
-  background: #080c17;
-  border: 3px solid var(--brick-border);
-  box-shadow:
-    inset 0 0 0 2px #0f1629,
-    0 0 0 2px #050811,
-    0 10px 26px rgba(0, 0, 0, 0.65);
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  overflow: hidden;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
-}
-
-.stage-frame.dragon-active {
-  border-color: var(--gold);
-  box-shadow:
-    0 0 0 2px #523603,
-    0 0 26px rgba(242, 190, 34, 0.5);
-}
-
-.stage-frame.spinjitzu-active {
-  border-color: var(--jade-bright);
-  box-shadow:
-    0 0 0 2px #0d5c33,
-    0 0 34px rgba(24, 184, 99, 0.7);
-}
-
-#game-canvas {
-  display: block;
-  max-width: 100%;
-  max-height: 100%;
-  width: auto;
-  height: 100%;
-  aspect-ratio: 19 / 21;
-  object-fit: contain;
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
-}
-
-/* Arcade Overlay Panels */
-.overlay-panel {
-  position: absolute;
-  inset: 0;
-  background: rgba(7, 11, 22, 0.91);
-  backdrop-filter: blur(2px);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 12px 12px;
-  text-align: center;
-  z-index: 10;
-  overflow-y: auto;
-}
-
-.overlay-panel.hidden {
-  display: none;
-}
-
-.title-badge {
-  font-size: 7px;
-  padding: 4px 9px;
-  background: #23335c;
-  border: 2px solid var(--gold);
-  color: var(--gold-bright);
-  letter-spacing: 0.06em;
-}
-
-.jade-badge {
-  border-color: var(--jade);
-  color: var(--jade-bright);
-}
-
-.game-title {
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  line-height: 1.2;
-}
-
-.title-ninjago {
-  font-size: clamp(12px, 2.5vw, 17px);
-  color: var(--gold-bright);
-  text-shadow:
-    0 3px 0 #9b6406,
-    0 0 14px rgba(242, 190, 34, 0.45);
-}
-
-.title-pacman {
-  font-size: clamp(17px, 3.8vw, 24px);
-  color: var(--jade-bright);
-  text-shadow:
-    0 3px 0 #0b5930,
-    0 0 14px rgba(24, 184, 99, 0.4);
-}
-
-.section-heading {
-  font-size: 7px;
-  color: var(--muted);
-  letter-spacing: 0.1em;
-}
-
-/* Character Roster Cards */
-.character-roster {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  width: min(100%, 470px);
-}
-
-.char-card {
-  font-family: var(--font-pixel);
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 5px;
-  padding: 8px 7px;
-  background: #141d36;
-  border: 2px solid var(--brick-border);
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.12);
-  color: inherit;
-  cursor: pointer;
-  transition: transform 0.08s ease, border-color 0.12s ease, filter 0.12s ease;
-}
-
-.char-card:hover {
-  filter: brightness(1.14);
-}
-
-.char-card:active {
-  transform: translateY(1px);
-}
-
-.char-card.selected {
-  border-color: var(--gold);
-  background: linear-gradient(180deg, #2b2410 0%, #171e36 100%);
-  box-shadow:
-    inset 0 2px 0 var(--gold-bright),
-    0 0 14px rgba(242, 190, 34, 0.34);
-}
-
-.char-card[data-char='aaron'].selected {
-  border-color: #ff8a1f;
-  background: linear-gradient(180deg, #3b1f09 0%, #161f38 100%);
-  box-shadow:
-    inset 0 2px 0 #ffd17a,
-    0 0 14px rgba(255, 130, 28, 0.4);
-}
-
-.char-card[data-char='aaron'] .char-name {
-  color: #ffb866;
-}
-
-.char-card.locked {
-  opacity: 0.64;
-  border-style: dashed;
-  cursor: not-allowed;
-}
-
-.char-sprites {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 54px;
-}
-
-.char-sprites canvas {
-  image-rendering: pixelated;
-  height: 54px;
-  width: auto;
-}
-
-.char-sprites canvas.dragon-preview {
-  height: 44px;
-}
-
-.char-name {
-  font-size: 8px;
-  color: var(--gold-bright);
-}
-
-.char-card.locked .char-name {
-  color: #ffb36b;
-}
-
-.char-sub {
-  font-size: 6px;
-  color: var(--muted);
-  line-height: 1.4;
-}
-
-.char-tag {
-  font-size: 6px;
-  padding: 3px 6px;
-  background: #1c2947;
-  border: 1px solid #41588c;
-  color: var(--muted);
-}
-
-.char-card.selected .char-tag {
-  background: #0d4a2b;
-  border-color: var(--jade);
-  color: var(--jade-bright);
-}
-
-.char-card[data-char='aaron'].selected .char-tag {
-  background: #172e66;
-  border-color: #60a5fa;
-  color: #ffd17a;
-}
-
-.char-card.locked .char-tag {
-  background: #2b2338;
-  border-color: #ff7a1a;
-  color: #ffc58f;
-}
-
-/* Elemental Monster Preview Strip */
-.monster-roster {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
-  width: min(100%, 470px);
-}
-
-.monster-chip {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  padding: 5px 4px;
-  background: #11182c;
-  border: 2px solid #253459;
-}
-
-.monster-chip canvas {
-  image-rendering: pixelated;
-  width: 44px;
-  height: 44px;
-}
-
-.monster-name {
-  font-size: 7px;
-  color: var(--text);
-}
-
-.monster-elem {
-  font-size: 6px;
-  color: var(--muted);
 }
 
 /* Controls Legend */
 .how-to-play {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  width: min(100%, 470px);
-  padding: 7px 9px;
+  gap: 3px;
+  width: min(100%, 540px);
+  padding: 5px 8px;
   background: rgba(16, 24, 44, 0.9);
   border: 2px solid #26355c;
-  font-size: 7px;
-  line-height: 1.45;
+  font-size: 6px;
+  line-height: 1.4;
 }
 
 .tip-row {
@@ -527,9 +650,52 @@ body {
   color: var(--gold-bright);
 }
 
-.jade-cap {
-  border-color: var(--jade);
-  color: var(--jade-bright);
+.elem-cap {
+  border-color: var(--weapon-color);
+  color: var(--weapon-highlight);
+}
+
+/* Elemental Monster + Lord Garmadon Strip */
+.monster-roster {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
+  width: min(100%, 560px);
+}
+
+.monster-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 3px;
+  background: #11182c;
+  border: 2px solid #253459;
+}
+
+.monster-chip.boss-chip {
+  border-color: #9333ea;
+  background: #1e0b2e;
+}
+
+.monster-chip canvas {
+  image-rendering: pixelated;
+  width: 34px;
+  height: 34px;
+}
+
+.monster-name {
+  font-size: 6px;
+  color: var(--text);
+}
+
+.monster-chip.boss-chip .monster-name {
+  color: #f5d0fe;
+}
+
+.monster-elem {
+  font-size: 5.5px;
+  color: var(--muted);
 }
 
 .overlay-title {
@@ -542,7 +708,7 @@ body {
   font-size: 8px;
   color: var(--muted);
   line-height: 1.7;
-  max-width: 420px;
+  max-width: 460px;
 }
 
 .overlay-buttons {
@@ -556,7 +722,7 @@ body {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
-  width: min(100%, 360px);
+  width: min(100%, 380px);
 }
 
 .result-item {
@@ -574,14 +740,14 @@ body {
   font-size: 13px;
 }
 
-/* Bottom Power Bar — Always Visible Inside Viewport */
+/* Bottom Power Bar — Dragon Form + Elemental Weapon + Spinjitzu */
 .power-bar {
   flex: 0 0 auto;
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: 1fr auto auto;
   align-items: center;
-  gap: 10px;
-  padding: 6px 9px;
+  gap: 8px;
+  padding: 6px 8px;
   background: var(--bg-cabinet);
   border: 2px solid var(--brick-border);
   box-shadow:
@@ -593,51 +759,33 @@ body {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  min-width: 0;
 }
 
 .gauge-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .gauge-right-tags {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
 }
 
 .usb-badge {
   display: none;
   font-size: 6px;
-  padding: 2px 5px;
+  padding: 2px 4px;
   background: #0c3b24;
   border: 1px solid var(--jade-bright);
   color: var(--jade-bright);
-  letter-spacing: 0.04em;
 }
 
 .usb-badge.connected {
   display: inline-block;
-}
-
-.dragon-fill.aaron-theme {
-  background: repeating-linear-gradient(
-    90deg,
-    #ffd17a 0px,
-    #ff821c 8px,
-    #b54700 8px,
-    #b54700 10px
-  );
-  box-shadow: 0 0 10px rgba(255, 130, 28, 0.65);
-}
-
-.stage-frame.dragon-active.aaron-theme {
-  border-color: #ff8a1f;
-  box-shadow:
-    0 0 0 2px #5c2200,
-    0 0 26px rgba(255, 130, 28, 0.58);
 }
 
 .status-tag {
@@ -669,12 +817,12 @@ body {
 .dragon-fill {
   background: repeating-linear-gradient(
     90deg,
-    #ffe36e 0px,
-    #f2be22 8px,
-    #c48a0c 8px,
-    #c48a0c 10px
+    var(--ninja-highlight) 0px,
+    var(--ninja-primary) 8px,
+    rgba(0, 0, 0, 0.35) 8px,
+    rgba(0, 0, 0, 0.35) 10px
   );
-  box-shadow: 0 0 10px rgba(242, 190, 34, 0.55);
+  box-shadow: 0 0 10px var(--ninja-primary);
 }
 
 .dragon-fill.warning {
@@ -687,15 +835,15 @@ body {
   );
 }
 
-.spinjitzu-pill {
+.power-pill {
   font-family: var(--font-pixel);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 3px;
-  min-width: 164px;
-  padding: 6px 9px;
+  min-width: 146px;
+  padding: 5px 8px;
   border: 2px solid #2b3b63;
   background: #131c33;
   color: var(--muted);
@@ -703,11 +851,37 @@ body {
 }
 
 .spin-title {
-  font-size: 8px;
+  font-size: 7.5px;
 }
 
 .spin-sub {
-  font-size: 6px;
+  font-size: 5.8px;
+}
+
+.mini-meter {
+  width: 100%;
+  height: 5px;
+  background: #080c17;
+  border: 1px solid #2c3f6e;
+}
+
+.mini-meter-fill {
+  height: 100%;
+  background: var(--weapon-color);
+  transition: width 0.08s linear;
+}
+
+.weapon-pill.ready {
+  border-color: var(--weapon-highlight);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, #14223d 100%);
+  color: var(--weapon-highlight);
+  box-shadow: 0 0 14px var(--weapon-color);
+  animation: pulse-ready 0.75s ease-in-out infinite alternate;
+}
+
+.weapon-pill.recharging {
+  border-color: var(--weapon-color);
+  color: var(--text);
 }
 
 .spinjitzu-pill.ready {
@@ -731,14 +905,14 @@ body {
   color: var(--gold-bright);
 }
 
-/* Touch Gamepad — Compact Fit Inside Viewport */
+/* Touch Gamepad */
 .touch-controls {
   flex: 0 0 auto;
   display: none;
   justify-content: space-between;
   align-items: center;
-  padding: 2px 10px 0;
-  gap: 12px;
+  padding: 2px 8px 0;
+  gap: 10px;
 }
 
 .touch-controls.visible {
@@ -797,24 +971,36 @@ body {
   grid-row: 3;
 }
 
-.touch-spin-btn {
+.touch-action-pair {
+  display: flex;
+  gap: 8px;
+}
+
+.touch-action-btn {
   font-family: var(--font-pixel);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  width: 128px;
-  height: 78px;
+  gap: 4px;
+  width: 104px;
+  height: 76px;
   border: 3px solid #2c3e6b;
   background: #182340;
   color: var(--muted);
-  font-size: 9px;
+  font-size: 8px;
   touch-action: manipulation;
 }
 
-.touch-spin-btn small {
-  font-size: 6px;
+.touch-action-btn small {
+  font-size: 5.5px;
+}
+
+.weapon-touch.ready {
+  border-color: var(--weapon-highlight);
+  background: var(--weapon-color);
+  color: #0b111e;
+  box-shadow: 0 0 16px var(--weapon-color);
 }
 
 .touch-spin-btn.ready {
@@ -845,7 +1031,7 @@ body {
   }
 }
 
-@media (max-width: 560px) {
+@media (max-width: 600px) {
   .hud-level {
     display: none;
   }
@@ -860,17 +1046,17 @@ body {
     padding: 4px 5px;
     font-size: 6px;
   }
-  .power-bar {
-    grid-template-columns: 1fr;
-    gap: 6px;
-  }
-  .spinjitzu-pill {
-    width: 100%;
-  }
-}
-
-@media (max-width: 390px) {
   .character-roster {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .power-bar {
+    grid-template-columns: 1fr 1fr;
+  }
+  .gauge-group {
+    grid-column: 1 / -1;
+  }
+  .power-pill {
+    min-width: 0;
+    width: 100%;
   }
 }

@@ -22,12 +22,14 @@ export class Maze {
   readonly config: LevelConfig;
   readonly cols: number;
   readonly rows: number;
+  readonly tunnelRows: number[];
   readonly tiles: TileKind[][];
   readonly collectibles: CollectibleKind[][];
   readonly playerSpawn: TilePos;
   readonly bonusSpawn: TilePos;
   readonly gateTile: TilePos;
   readonly lairCenter: TilePos;
+  readonly dragonHeadSpawns: TilePos[];
   readonly totalCollectibles: number;
   private remainingCollectibles: number;
 
@@ -35,23 +37,32 @@ export class Maze {
     this.config = config;
     this.cols = config.cols;
     this.rows = config.rows;
+    this.tunnelRows =
+      config.tunnelRows && config.tunnelRows.length > 0
+        ? [...config.tunnelRows]
+        : [config.tunnelRow];
     this.tiles = [];
     this.collectibles = [];
+    this.dragonHeadSpawns = [];
 
-    let playerSpawn: TilePos = { col: 9, row: 15 };
-    let bonusSpawn: TilePos = { col: 9, row: 11 };
-    let gateTile: TilePos = { col: 9, row: 8 };
-    let lairCenter: TilePos = { col: 9, row: 9 };
+    let playerSpawn: TilePos = { col: Math.floor(this.cols / 2), row: this.rows - 6 };
+    let bonusSpawn: TilePos = { col: Math.floor(this.cols / 2), row: Math.floor(this.rows / 2) + 2 };
+    let gateTile: TilePos = { col: Math.floor(this.cols / 2), row: Math.floor(this.rows / 2) - 1 };
+    let lairCenter: TilePos = { col: Math.floor(this.cols / 2), row: Math.floor(this.rows / 2) };
     let total = 0;
 
     if (config.layout.length !== this.rows) {
-      throw new Error(`Maze height mismatch: expected ${this.rows}, got ${config.layout.length}`);
+      throw new Error(
+        `Level ${config.id} maze height mismatch: expected ${this.rows}, got ${config.layout.length}`,
+      );
     }
 
     for (let row = 0; row < this.rows; row++) {
       const line = config.layout[row];
       if (line.length !== this.cols) {
-        throw new Error(`Maze row ${row} width mismatch: expected ${this.cols}, got ${line.length}`);
+        throw new Error(
+          `Level ${config.id} maze row ${row} width mismatch: expected ${this.cols}, got ${line.length}`,
+        );
       }
 
       const tileRow: TileKind[] = [];
@@ -88,6 +99,7 @@ export class Maze {
           case 'D':
             tileRow.push('FLOOR');
             colRow.push('DRAGON_HEAD');
+            this.dragonHeadSpawns.push({ col, row });
             total++;
             break;
           case 'P':
@@ -125,7 +137,29 @@ export class Maze {
   }
 
   getEatenCount(): number {
-    return this.totalCollectibles - this.remainingCollectibles;
+    return Math.max(0, this.totalCollectibles - this.remainingCollectibles);
+  }
+
+  getRemainingDragonHeads(): number {
+    let count = 0;
+    for (const pos of this.dragonHeadSpawns) {
+      if (this.collectibles[pos.row][pos.col] === 'DRAGON_HEAD') {
+        count++;
+      }
+    }
+    return count;
+  }
+
+  respawnDragonHeads(): number {
+    let restored = 0;
+    for (const pos of this.dragonHeadSpawns) {
+      if (this.collectibles[pos.row][pos.col] === 'NONE') {
+        this.collectibles[pos.row][pos.col] = 'DRAGON_HEAD';
+        this.remainingCollectibles++;
+        restored++;
+      }
+    }
+    return restored;
   }
 
   wrapCol(col: number): number {
@@ -137,8 +171,7 @@ export class Maze {
   isWall(col: number, row: number): boolean {
     if (row < 0 || row >= this.rows) return true;
     if (col < 0 || col >= this.cols) {
-      // Side wrap-around tunnel is open on tunnelRow
-      return row !== this.config.tunnelRow;
+      return !this.tunnelRows.includes(row);
     }
     const kind = this.tiles[row][col];
     return kind === 'WALL' || kind === 'GOLD_WALL';
@@ -147,7 +180,7 @@ export class Maze {
   getTile(col: number, row: number): TileKind {
     if (row < 0 || row >= this.rows) return 'WALL';
     if (col < 0 || col >= this.cols) {
-      return row === this.config.tunnelRow ? 'FLOOR' : 'WALL';
+      return this.tunnelRows.includes(row) ? 'FLOOR' : 'WALL';
     }
     return this.tiles[row][col];
   }
@@ -165,7 +198,7 @@ export class Maze {
   }
 
   isTunnelTile(col: number, row: number): boolean {
-    return row === this.config.tunnelRow && (col <= 2 || col >= this.cols - 3);
+    return this.tunnelRows.includes(row) && (col <= 2 || col >= this.cols - 3);
   }
 
   getCollectible(col: number, row: number): CollectibleKind {
@@ -184,7 +217,7 @@ export class Maze {
   }
 
   wrapContinuousX(x: number, y: number): number {
-    if (Math.round(y) !== this.config.tunnelRow) return x;
+    if (!this.tunnelRows.includes(Math.round(y))) return x;
     if (x < -0.5) return this.cols - 0.5;
     if (x >= this.cols - 0.5) return -0.5;
     return x;

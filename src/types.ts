@@ -13,7 +13,45 @@ export interface DifficultyConfig {
   dragonFormDurationMultiplier: number;
 }
 
-export type CharacterId = 'golden_lloyd' | 'aaron';
+export type CharacterId =
+  | 'golden_lloyd'
+  | 'aaron'
+  | 'kai'
+  | 'jay'
+  | 'cole'
+  | 'zane'
+  | 'nya';
+
+export type BackWeaponStyle =
+  | 'twin_katanas'
+  | 'grapple_katana'
+  | 'sword_of_fire'
+  | 'nunchucks'
+  | 'scythe_of_quakes'
+  | 'ice_shurikens'
+  | 'water_trident';
+
+export type ElementalWeaponKind =
+  | 'ENERGY_ORB'
+  | 'OBJECT_DISC'
+  | 'FIREBALL'
+  | 'CHAIN_LIGHTNING'
+  | 'QUAKE_SLAM'
+  | 'CRYO_BEAM'
+  | 'TIDAL_SURGE';
+
+export interface ElementalWeaponConfig {
+  kind: ElementalWeaponKind;
+  name: string;
+  shortName: string;
+  element: string;
+  description: string;
+  color: string;
+  highlight: string;
+  cooldownSec: number;
+  stunDuration: number;
+  bossDamage: number;
+}
 
 export interface CharacterTheme {
   /** Primary suit / Dragon Head body color */
@@ -22,11 +60,11 @@ export interface CharacterTheme {
   highlight: string;
   /** Deep shaded contour color */
   shadow: string;
-  /** Ninja wrap / elemental trim accent (emerald for Golden Lloyd, dark blue for Aaron) */
+  /** Ninja wrap / elemental trim accent */
   accent: string;
   /** Darker shade of accent for belts & sashes */
   accentDark: string;
-  /** Pants / legs color (pearl gold for Golden Lloyd, signature dark navy for Aaron) */
+  /** Pants / legs color */
   legsColor: string;
   /** Glowing eye & Dragon Head eye color */
   eye: string;
@@ -38,6 +76,10 @@ export interface CharacterTheme {
   skin: string;
   /** True for Aaron's signature Dragons Rising horned ninja hood */
   hasHoodHorns?: boolean;
+  /** Back weapon silhouette for 32-bit sprite differentiation */
+  backWeapon?: BackWeaponStyle;
+  /** Titanium Nindroid styling (Zane) */
+  isNindroid?: boolean;
 }
 
 export interface CharacterConfig {
@@ -45,6 +87,7 @@ export interface CharacterConfig {
   name: string;
   subtitle: string;
   dragonPowerName: string;
+  weapon: ElementalWeaponConfig;
   unlocked: boolean;
   comingSoonLabel?: string;
   theme: CharacterTheme;
@@ -86,13 +129,44 @@ export type TileKind = 'WALL' | 'GOLD_WALL' | 'FLOOR' | 'GATE' | 'LAIR';
 
 export type CollectibleKind = 'NONE' | 'STUD' | 'DRAGON_HEAD';
 
+export type LevelThemeId =
+  | 'monastery'
+  | 'bamboo'
+  | 'caves'
+  | 'frozen'
+  | 'fire_temple'
+  | 'storm_peak'
+  | 'endless_sea'
+  | 'ninjago_city'
+  | 'cursed_realm'
+  | 'christmas'
+  | 'garmadon_boss';
+
+export type MusicThemeId = 'normal' | 'christmas' | 'boss';
+
+export interface BossConfig {
+  name: string;
+  maxHpNovice: number;
+  maxHpNinja: number;
+  baseSpeed: number;
+  attackInterval: number;
+  projectileSpeed: number;
+  dragonHeadRespawnSec: number;
+}
+
 export interface LevelConfig {
   id: number;
   name: string;
   subtitle: string;
+  badge?: string;
+  theme: LevelThemeId;
+  musicTheme: MusicThemeId;
+  isChristmas?: boolean;
+  isBossLevel?: boolean;
   cols: number;
   rows: number;
   tunnelRow: number;
+  tunnelRows?: number[];
   layout: string[];
   playerSpeed: number; // tiles per second
   dragonFormSpeedMultiplier: number;
@@ -101,6 +175,7 @@ export interface LevelConfig {
   monsterFrightenedSpeed: number;
   monsterEatenSpeed: number;
   monsterTunnelSpeed: number;
+  monsterReleaseScale?: number;
   dragonFormDuration: number; // seconds
   dragonFormWarningTime: number; // seconds at end that blink
   spinjitzuDuration: number; // seconds per burst
@@ -109,6 +184,7 @@ export interface LevelConfig {
   bonusPoints: number;
   bonusDuration: number;
   modeSchedule: Array<{ mode: 'SCATTER' | 'CHASE'; duration: number }>;
+  bossConfig?: BossConfig;
 }
 
 export type GamePhase =
@@ -118,6 +194,7 @@ export type GamePhase =
   | 'PAUSED'
   | 'DYING'
   | 'LEVEL_CLEAR'
+  | 'VICTORY'
   | 'GAME_OVER';
 
 export interface PlayerState {
@@ -130,11 +207,15 @@ export interface PlayerState {
   dragonFormTimer: number;
   spinjitzuTimer: number;
   spinjitzuCooldown: number;
+  weaponCharge: number; // 0..1 (1 = ready to fire elemental power!)
+  weaponCastTimer: number; // brief cast flash animation
   invulnFlashTimer: number;
 }
 
 export interface MonsterEntity {
   config: MonsterConfig;
+  scatterTarget: TilePos;
+  lairSpawn: TilePos;
   x: number;
   y: number;
   dir: Exclude<Direction, 'NONE'>;
@@ -143,8 +224,66 @@ export interface MonsterEntity {
   animTime: number;
   lairTimer: number;
   rebuildTimer: number;
-  stunTimer: number; // brief knockback stun if struck mid-Spinjitzu while non-frightened
+  stunTimer: number; // knockback/elemental stun timer
+  frozenTimer: number; // Zane Cryo Freeze crystal visual & hold
   immuneToCurrentDragonForm: boolean;
+  lastDecisionTileKey: string;
+}
+
+export interface ElementalProjectile {
+  id: number;
+  kind: ElementalWeaponKind;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  color: string;
+  highlight: string;
+  life: number;
+  maxLife: number;
+  radius: number;
+  returning?: boolean;
+  hitTargets: Set<string>;
+}
+
+export interface ElementalEffect {
+  kind: 'RING' | 'LIGHTNING_ARC' | 'BEAM';
+  x: number;
+  y: number;
+  points?: Array<{ x: number; y: number }>;
+  radius: number;
+  maxRadius: number;
+  color: string;
+  highlight: string;
+  life: number;
+  maxLife: number;
+}
+
+export interface BossProjectile {
+  id: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  maxLife: number;
+}
+
+export interface BossEntity {
+  name: string;
+  x: number;
+  y: number;
+  dir: Exclude<Direction, 'NONE'>;
+  hp: number;
+  maxHp: number;
+  animTime: number;
+  stunTimer: number;
+  frozenTimer: number;
+  invulnTimer: number;
+  hitFlashTimer: number;
+  attackCooldown: number;
+  telegraphTimer: number;
+  enraged: boolean;
   lastDecisionTileKey: string;
 }
 
@@ -184,7 +323,13 @@ export interface HudSnapshot {
   score: number;
   highScore: number;
   levelNumber: number;
+  totalLevels: number;
+  selectedStartLevel: number;
   levelName: string;
+  levelBadge?: string;
+  levelTheme: LevelThemeId;
+  isChristmas: boolean;
+  isBossLevel: boolean;
   lives: number;
   studsRemaining: number;
   totalStuds: number;
@@ -194,6 +339,13 @@ export interface HudSnapshot {
   spinjitzuActive: boolean;
   spinjitzuReady: boolean;
   spinjitzuCooldownRatio: number; // 0..1 (1 = ready)
+  weaponChargeRatio: number; // 0..1 (1 = ready)
+  weaponReady: boolean;
+  bossActive: boolean;
+  bossName: string;
+  bossHp: number;
+  bossMaxHp: number;
+  bossEnraged: boolean;
   muted: boolean;
   musicMuted: boolean;
   difficulty: DifficultyId;

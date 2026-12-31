@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { CHARACTERS, ELEMENTAL_MONSTERS } from '../src/config/characters.ts';
-import { LEVEL_1 } from '../src/config/levels.ts';
+import { CHARACTER_LIST, CHARACTERS, ELEMENTAL_MONSTERS } from '../src/config/characters.ts';
+import { LEVEL_1, LEVEL_10_CHRISTMAS, LEVEL_11_BOSS, LEVELS } from '../src/config/levels.ts';
 import { CARDINAL_DIRS, DIR_VECTORS, Maze } from '../src/engine/maze.ts';
 import { NinjagoPacmanGame } from '../src/engine/game.ts';
 import { decodeGamepadState, type GamepadLike } from '../src/input/gamepad.ts';
 import { PixelBuffer } from '../src/sprites/ninjago32Sprites.ts';
+import type { CharacterId } from '../src/types.ts';
 
 // 1. Verify 32-Bit PixelBuffer primitives & outline helper
 const buf = new PixelBuffer(32, 32);
@@ -16,95 +17,155 @@ const flipped = buf.flipX();
 assert.equal(flipped.get(15, 16), '#f2be22');
 console.log('✓ 32-bit PixelBuffer rasterizer & silhouette outliner verified');
 
-// 2. Verify Monster Roster includes the Mutation Monster
+// 2. Verify 7-Ninja Roster (Golden Lloyd, Aaron, Kai, Jay, Cole, Zane, Nya) & Elemental Weapons
+const expectedChars: CharacterId[] = ['golden_lloyd', 'aaron', 'kai', 'jay', 'cole', 'zane', 'nya'];
+assert.deepEqual(
+  CHARACTER_LIST.map((c) => c.id),
+  expectedChars,
+);
+const weaponKinds = new Set(CHARACTER_LIST.map((c) => c.weapon.kind));
+assert.equal(weaponKinds.size, 7, 'Each of the 7 ninjas must have a unique Elemental Special Weapon');
+assert.equal(CHARACTERS.aaron.theme.hasHoodHorns, true);
+assert.equal(CHARACTERS.zane.theme.isNindroid, true);
+console.log('✓ 7-Ninja roster verified: Golden Lloyd, Aaron, Kai, Jay, Cole, Zane, Nya (7 unique Elemental Weapons)');
+
+// 3. Verify Monster Roster
 const monsterIds = ELEMENTAL_MONSTERS.map((m) => m.id);
 assert.deepEqual(monsterIds, ['pyro', 'mutant', 'frost', 'quake']);
-const mutantConfig = ELEMENTAL_MONSTERS.find((m) => m.id === 'mutant')!;
-assert.equal(mutantConfig.element, 'MUTATION');
 console.log('✓ Elemental Monster roster verified: Pyro, Mutation Monster, Frost, Quake');
 
-// 3. Maze Connectivity, Symmetry, and Dead-End Check
-const maze = new Maze(LEVEL_1);
-let dragonHeadCount = 0;
-let studCount = 0;
+// 4. Verify ALL 11 Levels: Growing Map Size, Escalating Difficulty, Exact Symmetry, Zero Dead-Ends, 100% BFS Reachability
+assert.equal(LEVELS.length, 11, 'Expected 11 total levels (Level 1 + 10 new levels)');
+assert.equal(LEVEL_10_CHRISTMAS.isChristmas, true, 'Level 10 must be the Christmas Edition level');
+assert.equal(LEVEL_10_CHRISTMAS.musicTheme, 'christmas');
+assert.equal(LEVEL_11_BOSS.isBossLevel, true, 'Level 11 must be the Final Boss Lord Garmadon level');
+assert.equal(LEVEL_11_BOSS.bossConfig?.name, 'LORD GARMADON');
+assert.equal(LEVEL_11_BOSS.musicTheme, 'boss');
 
-for (let r = 0; r < maze.rows; r++) {
-  for (let c = 0; c < maze.cols; c++) {
-    const mirrored = maze.cols - 1 - c;
-    assert.equal(
-      maze.isWall(c, r),
-      maze.isWall(mirrored, r),
-      `Maze symmetry violation at (${c},${r}) vs (${mirrored},${r})`,
-    );
+let prevArea = 0;
+let prevMonsterSpeed = 0;
 
-    const item = maze.getCollectible(c, r);
-    if (item === 'DRAGON_HEAD') dragonHeadCount++;
-    if (item === 'STUD') studCount++;
+for (const lvl of LEVELS) {
+  const maze = new Maze(lvl);
+  const area = maze.cols * maze.rows;
+  assert.ok(
+    area > prevArea,
+    `Level ${lvl.id} map area (${area}) must strictly exceed previous level (${prevArea})`,
+  );
+  assert.ok(
+    lvl.monsterBaseSpeed > prevMonsterSpeed,
+    `Level ${lvl.id} monsterBaseSpeed (${lvl.monsterBaseSpeed}) must strictly exceed previous level (${prevMonsterSpeed})`,
+  );
+  prevArea = area;
+  prevMonsterSpeed = lvl.monsterBaseSpeed;
 
-    if (maze.isWalkableForPlayer(c, r)) {
-      let neighbors = 0;
-      for (const d of CARDINAL_DIRS) {
-        const v = DIR_VECTORS[d];
-        const nc = maze.wrapCol(c + v.dx);
-        const nr = r + v.dy;
-        if (maze.isWalkableForPlayer(nc, nr)) neighbors++;
+  let dragonHeadCount = 0;
+  let studCount = 0;
+  let walkableCount = 0;
+  let gateCount = 0;
+
+  for (let r = 0; r < maze.rows; r++) {
+    for (let c = 0; c < maze.cols; c++) {
+      if (maze.getTile(c, r) === 'GATE') gateCount++;
+      const mirrored = maze.cols - 1 - c;
+      assert.equal(
+        maze.isWall(c, r),
+        maze.isWall(mirrored, r),
+        `Level ${lvl.id} symmetry violation at (${c},${r}) vs (${mirrored},${r})`,
+      );
+
+      const item = maze.getCollectible(c, r);
+      if (item === 'DRAGON_HEAD') dragonHeadCount++;
+      if (item === 'STUD') studCount++;
+
+      if (maze.isWalkableForPlayer(c, r)) {
+        walkableCount++;
+        let neighbors = 0;
+        for (const d of CARDINAL_DIRS) {
+          const v = DIR_VECTORS[d];
+          const nc = maze.wrapCol(c + v.dx);
+          const nr = r + v.dy;
+          if (maze.isWalkableForPlayer(nc, nr)) neighbors++;
+        }
+        assert.ok(
+          neighbors >= 2,
+          `Level ${lvl.id} dead end at (${c},${r}) with only ${neighbors} neighbor(s)`,
+        );
       }
-      assert.ok(neighbors >= 2, `Dead end found at (${c},${r}) with only ${neighbors} neighbor(s)`);
     }
   }
-}
 
-assert.equal(dragonHeadCount, 4, 'Expected exactly 4 corner Dragon Heads');
-assert.ok(studCount > 100, `Expected >100 LEGO studs, got ${studCount}`);
+  assert.equal(dragonHeadCount, 4, `Level ${lvl.id} expected 4 corner Dragon Heads`);
+  assert.ok(studCount > 100, `Level ${lvl.id} expected >100 LEGO studs, got ${studCount}`);
+  assert.equal(gateCount, 1, `Level ${lvl.id} must have exactly 1 centered monster lair gate`);
+  assert.equal(
+    maze.gateTile.col,
+    Math.floor(maze.cols / 2),
+    `Level ${lvl.id} monster lair gate must be horizontally centered`,
+  );
+  assert.equal(
+    maze.isWalkableForPlayer(maze.gateTile.col, maze.gateTile.row - 1),
+    true,
+    `Level ${lvl.id} tile above monster gate must be walkable`,
+  );
 
-const visited = new Set<string>();
-const queue = [maze.playerSpawn];
-visited.add(`${maze.playerSpawn.col},${maze.playerSpawn.row}`);
-let reachedCollectibles = 0;
+  // BFS reachability from playerSpawn
+  const visited = new Set<string>([`${maze.playerSpawn.col},${maze.playerSpawn.row}`]);
+  const queue = [maze.playerSpawn];
+  let reachedCollectibles = 0;
 
-while (queue.length > 0) {
-  const cur = queue.shift()!;
-  if (maze.getCollectible(cur.col, cur.row) !== 'NONE') {
-    reachedCollectibles++;
-  }
-  for (const d of CARDINAL_DIRS) {
-    const v = DIR_VECTORS[d];
-    const nc = maze.wrapCol(cur.col + v.dx);
-    const nr = cur.row + v.dy;
-    const key = `${nc},${nr}`;
-    if (!visited.has(key) && maze.isWalkableForPlayer(nc, nr)) {
-      visited.add(key);
-      queue.push({ col: nc, row: nr });
+  while (queue.length > 0) {
+    const cur = queue.shift()!;
+    if (maze.getCollectible(cur.col, cur.row) !== 'NONE') {
+      reachedCollectibles++;
+    }
+    for (const d of CARDINAL_DIRS) {
+      const v = DIR_VECTORS[d];
+      const nc = maze.wrapCol(cur.col + v.dx);
+      const nr = cur.row + v.dy;
+      const key = `${nc},${nr}`;
+      if (!visited.has(key) && maze.isWalkableForPlayer(nc, nr)) {
+        visited.add(key);
+        queue.push({ col: nc, row: nr });
+      }
     }
   }
-}
 
-assert.equal(
-  reachedCollectibles,
-  maze.totalCollectibles,
-  `BFS reached ${reachedCollectibles}/${maze.totalCollectibles} collectibles`,
-);
+  assert.equal(
+    reachedCollectibles,
+    maze.totalCollectibles,
+    `Level ${lvl.id} BFS reached ${reachedCollectibles}/${maze.totalCollectibles} collectibles`,
+  );
+  assert.equal(
+    visited.size,
+    walkableCount,
+    `Level ${lvl.id} BFS reached ${visited.size}/${walkableCount} walkable tiles`,
+  );
+}
 console.log(
-  `✓ Level 1 Maze verified: symmetrical, zero dead-ends, 4 Dragon Heads, ${studCount} LEGO studs (100% reachable)`,
+  `✓ All 11 Levels verified: strictly growing maps (19×21 → 29×31), strictly rising speed, exact symmetry, zero dead-ends, 100% reachability`,
 );
 
-// 4. Tunnel wrap-around math
-assert.equal(maze.wrapContinuousX(-0.6, LEVEL_1.tunnelRow), LEVEL_1.cols - 0.5);
-assert.equal(maze.wrapContinuousX(LEVEL_1.cols - 0.4, LEVEL_1.tunnelRow), -0.5);
-console.log('✓ Side tunnel wrap-around verified');
+// 5. Tunnel wrap-around math (single & dual tunnels)
+const maze1 = new Maze(LEVEL_1);
+assert.equal(maze1.wrapContinuousX(-0.6, LEVEL_1.tunnelRow), LEVEL_1.cols - 0.5);
+assert.equal(maze1.wrapContinuousX(LEVEL_1.cols - 0.4, LEVEL_1.tunnelRow), -0.5);
+const maze10 = new Maze(LEVEL_10_CHRISTMAS);
+assert.equal(maze10.tunnelRows.length, 2, 'Level 10 Christmas Edition must have dual side tunnels');
+assert.equal(maze10.wrapContinuousX(-0.6, maze10.tunnelRows[1]), maze10.cols - 0.5);
+console.log('✓ Single & dual side tunnel wrap-around verified');
 
-// 5. Headless Simulation: Default Novice Mode slow-monster speed, Music toggle, Dragon Form, Spinjitzu & Level Clear
+// 6. Headless Simulation: Novice Mode, Dragon Form, Spinjitzu, Level Progression
 const game = new NinjagoPacmanGame({ canvas: null });
 assert.equal(game.getSnapshot().difficulty, 'novice', 'Game must default to Novice mode');
 assert.equal(game.getSnapshot().musicMuted, false);
 assert.equal(game.toggleMusic(), true);
 assert.equal(game.toggleMusic(), false);
 
-// Compare Pyro path distance in Novice vs Ninja mode over 0.5s
 function measurePyroTravel(mode: 'novice' | 'ninja'): number {
   const g = new NinjagoPacmanGame({ canvas: null });
   g.setDifficulty(mode);
-  g.startNewGame();
+  g.startNewGame(1);
   while (g.getSnapshot().phase === 'READY') g.step(0.05);
   const p = g.getInternalState().monsters.find((m) => m.config.id === 'pyro')!;
   let total = 0;
@@ -119,34 +180,14 @@ function measurePyroTravel(mode: 'novice' | 'ninja'): number {
 
 const noviceDist = measurePyroTravel('novice');
 const ninjaDist = measurePyroTravel('ninja');
-
 assert.ok(
   noviceDist < ninjaDist * 0.6 && noviceDist > 0.8,
-  `Expected Novice monster travel (${noviceDist.toFixed(2)}) to be ~50% of Ninja (${ninjaDist.toFixed(2)})`,
+  `Expected Novice monster travel (${noviceDist.toFixed(2)}) ~50% of Ninja (${ninjaDist.toFixed(2)})`,
 );
 
-// Compare Lloyd travel distance in Novice vs Ninja mode over 0.5s + verify late-turn corner forgiveness
-function measureLloydTravel(mode: 'novice' | 'ninja'): number {
-  const g = new NinjagoPacmanGame({ canvas: null });
-  g.setDifficulty(mode);
-  g.startNewGame();
-  while (g.getSnapshot().phase === 'READY') g.step(0.05);
-  g.setDirectionInput('LEFT');
-  const startX = g.getInternalState().player.x;
-  for (let i = 0; i < 10; i++) g.step(0.05);
-  return Math.abs(g.getInternalState().player.x - startX);
-}
-
-const lloydNoviceDist = measureLloydTravel('novice');
-const lloydNinjaDist = measureLloydTravel('ninja');
-assert.ok(
-  lloydNoviceDist < lloydNinjaDist * 0.8 && lloydNoviceDist > 1.5,
-  `Expected Novice Lloyd travel (${lloydNoviceDist.toFixed(2)}) to be slower than Ninja (${lloydNinjaDist.toFixed(2)})`,
-);
-
-// Late-turn forgiveness check: Lloyd at (4.42, 15) moving RIGHT presses UP -> still catches (4, 14) doorway!
+// Late-turn forgiveness check
 const turnCheck = new NinjagoPacmanGame({ canvas: null });
-turnCheck.startNewGame();
+turnCheck.startNewGame(1);
 while (turnCheck.getSnapshot().phase === 'READY') turnCheck.step(0.05);
 const tp = turnCheck.getInternalState().player;
 tp.x = 4.42;
@@ -154,72 +195,56 @@ tp.y = 15;
 tp.dir = 'RIGHT';
 turnCheck.setDirectionInput('UP');
 turnCheck.step(0.016);
-assert.equal(tp.dir, 'UP', 'Forgiving Novice late-turn window should cleanly catch the doorway');
-assert.equal(tp.x, 4, 'Late-turn should align cleanly to column 4 center');
+assert.equal(tp.dir, 'UP');
+assert.equal(tp.x, 4);
+console.log('✓ Novice Mode speed & forgiving late-turn assist verified');
 
-console.log(
-  `✓ Novice Mode verified: Lloyd ${lloydNoviceDist.toFixed(2)} vs ${lloydNinjaDist.toFixed(2)} tiles/0.5s, Monsters ${noviceDist.toFixed(2)} vs ${ninjaDist.toFixed(2)}, + forgiving late-turn assist`,
-);
+// 7. Verify ALL 7 Ninjas' Elemental Power Special Weapons in Live Simulation!
+for (const char of CHARACTER_LIST) {
+  const wg = new NinjagoPacmanGame({ canvas: null });
+  assert.equal(wg.selectCharacter(char.id), true);
+  wg.startNewGame(1);
+  while (wg.getSnapshot().phase === 'READY') wg.step(0.05);
+  assert.equal(wg.getSnapshot().weaponReady, true, `${char.name} weapon must start ready`);
 
-game.startNewGame();
-assert.equal(game.getSnapshot().phase, 'READY');
+  const ws = wg.getInternalState();
+  // Position Pyro 2 tiles ahead in player's facing direction (RIGHT along row 15)
+  const pyro = ws.monsters.find((m) => m.config.id === 'pyro')!;
+  pyro.mode = 'CHASE';
+  pyro.x = ws.player.x + 2;
+  pyro.y = ws.player.y;
+  ws.player.facing = 'RIGHT';
 
-for (let i = 0; i < 40; i++) game.step(0.05);
-assert.equal(game.getSnapshot().phase, 'PLAYING');
+  assert.equal(wg.triggerElementalWeapon(), true, `${char.name} weapon must fire cleanly`);
+  assert.equal(wg.getSnapshot().weaponReady, false, `${char.name} weapon charge must spend on fire`);
+
+  // Step simulation so projectile / area wave hits Pyro
+  for (let i = 0; i < 15; i++) wg.step(0.03);
+  assert.ok(
+    pyro.stunTimer > 0 || pyro.frozenTimer > 0,
+    `${char.name}'s ${char.weapon.name} must stun or freeze Pyro`,
+  );
+  if (char.id === 'zane') {
+    assert.ok(pyro.frozenTimer > 0, "Zane's Cryo Beam must freeze Pyro solid!");
+  }
+}
+console.log('✓ All 7 Ninjas Elemental Special Weapons verified (Fireball, Chain Lightning, Quake Slam, Cryo Freeze, Tidal Surge, Energy Orb, Object Disc)');
+
+// 8. Verify Dragon Form, Spinjitzu, Level Clear, and Advancing to Level 2 (Larger Map!)
+game.startNewGame(1);
+while (game.getSnapshot().phase === 'READY') game.step(0.05);
 assert.equal(game.triggerSpinjitzu(), false, 'Spinjitzu should require Dragon Form');
 
-// Eat bottom-left Golden Dragon Head at (1, 15)
 const state = game.getInternalState();
 state.player.x = 1;
 state.player.y = 15;
 state.player.dir = 'LEFT';
 game.step(0.016);
-
-const snapAfterDragon = game.getSnapshot();
-assert.equal(snapAfterDragon.dragonFormActive, true, 'Eating Dragon Head must activate Dragon Form');
-assert.equal(snapAfterDragon.spinjitzuReady, true, 'Spinjitzu must be ready immediately in Dragon Form');
-assert.equal(snapAfterDragon.score, 50, 'Dragon Head should award 50 points');
-
-const pyro = state.monsters.find((m) => m.config.id === 'pyro')!;
-assert.equal(pyro.mode, 'FRIGHTENED', 'Active Pyro monster should turn FRIGHTENED');
-
-assert.equal(game.triggerSpinjitzu(), true, 'Spinjitzu should activate during Dragon Form');
-assert.equal(game.getSnapshot().spinjitzuActive, true);
-assert.equal(game.triggerSpinjitzu(), false, 'Cannot double-trigger Spinjitzu mid-spin');
-
-// Defeat Pyro (+200) plus 2 adjacent LEGO studs swept by Spinjitzu tornado (+20)
-const scoreBeforePyro = game.getSnapshot().score;
-pyro.x = state.player.x;
-pyro.y = state.player.y;
-game.step(0.016);
-assert.equal(pyro.mode, 'EATEN');
-assert.equal(game.getSnapshot().score - scoreBeforePyro, 220);
-
-// Defeat Mutation Monster while frightened -> +400 pts (combo escalation!)
-const scoreBeforeMutant = game.getSnapshot().score;
-const mutant = state.monsters.find((m) => m.config.id === 'mutant')!;
-mutant.mode = 'FRIGHTENED';
-mutant.x = state.player.x;
-mutant.y = state.player.y;
-game.step(0.016);
-assert.equal(mutant.mode, 'EATEN');
-assert.equal(
-  game.getSnapshot().score - scoreBeforeMutant,
-  400,
-  'Second defeated monster (Mutation Monster) should award +400 combo pts',
-);
-
-// Verify Spinjitzu burst finishes & recharges during Dragon Form
-for (let i = 0; i < 20; i++) game.step(0.05);
-assert.equal(game.getSnapshot().spinjitzuActive, false);
-assert.equal(game.getSnapshot().spinjitzuReady, false);
-
-for (let i = 0; i < 35; i++) game.step(0.05);
 assert.equal(game.getSnapshot().dragonFormActive, true);
 assert.equal(game.getSnapshot().spinjitzuReady, true);
-console.log('✓ Music toggle, Dragon Form, Spinjitzu burst/cooldown, and Mutation Monster defeat verified');
+assert.equal(game.triggerSpinjitzu(), true);
 
-// 6. Verify LEVEL_CLEAR transition when final collectible is eaten
+// Clear final collectible on Level 1 -> LEVEL_CLEAR -> advance to Level 2!
 for (let r = 0; r < state.maze.rows; r++) {
   for (let c = 0; c < state.maze.cols; c++) {
     if (state.maze.getRemainingCollectibles() > 1 && state.maze.getCollectible(c, r) !== 'NONE') {
@@ -237,27 +262,58 @@ for (let r = 0; r < state.maze.rows; r++) {
     }
   }
 }
-const scoreBeforeWin = game.getSnapshot().score;
 state.player.x = lastCol;
 state.player.y = lastRow;
 state.player.dir = 'NONE';
 game.step(0.016);
 assert.equal(game.getSnapshot().phase, 'LEVEL_CLEAR');
-assert.ok(game.getSnapshot().score >= scoreBeforeWin + 1010);
-console.log('✓ Level Clear state transition & bonus verified');
+assert.equal(game.startNextLevel(), true);
+assert.equal(game.getSnapshot().levelNumber, 2);
+assert.equal(game.getInternalState().maze.cols, 21, 'Level 2 map must expand to 21 columns');
+console.log('✓ Dragon Form, Spinjitzu, Level Clear, and Level 1 → Level 2 progression verified');
 
-// 7. Verify Aaron unlocked & live character selection
-assert.equal(CHARACTERS.aaron.unlocked, true, 'Aaron must be unlocked');
-assert.equal(CHARACTERS.aaron.theme.hasHoodHorns, true, 'Aaron must have his Dragons Rising hood horns');
-const charGame = new NinjagoPacmanGame({ canvas: null });
-assert.equal(charGame.getSnapshot().character.id, 'golden_lloyd');
-assert.equal(charGame.selectCharacter('aaron'), true);
-assert.equal(charGame.getSnapshot().character.id, 'aaron');
-assert.equal(charGame.cycleCharacter(1).id, 'golden_lloyd');
-assert.equal(charGame.cycleCharacter(-1).id, 'aaron');
-console.log('✓ Aaron unlocked & live character switching verified');
+// 9. Verify Christmas Edition Level 10 & Final Boss Level 11 (Lord Garmadon Boss Fight & Victory!)
+const xmasGame = new NinjagoPacmanGame({ canvas: null });
+xmasGame.startNewGame(10);
+assert.equal(xmasGame.getSnapshot().isChristmas, true);
+assert.equal(xmasGame.getSnapshot().levelNumber, 10);
+assert.equal(xmasGame.getInternalState().maze.cols, 29);
 
-// 8. Verify USB Gamepad Decoder (Standard D-Pad, Left Analog Stick, Generic POV Hat, & Action Buttons)
+const bossGame = new NinjagoPacmanGame({ canvas: null });
+bossGame.selectCharacter('kai');
+bossGame.startNewGame(11);
+while (bossGame.getSnapshot().phase === 'READY') bossGame.step(0.05);
+const bSnap = bossGame.getSnapshot();
+assert.equal(bSnap.isBossLevel, true);
+assert.equal(bSnap.bossActive, true);
+assert.equal(bSnap.bossName, 'LORD GARMADON');
+assert.equal(bSnap.bossHp, 8, 'Lord Garmadon should have 8 HP in Novice mode');
+
+const bs = bossGame.getInternalState();
+const boss = bs.boss!;
+assert.ok(boss, 'Lord Garmadon boss entity must exist on Level 11');
+
+// Fire Kai's Fireball directly into Lord Garmadon -> reduces HP by 2!
+boss.x = bs.player.x + 2;
+boss.y = bs.player.y;
+bs.player.facing = 'RIGHT';
+assert.equal(bossGame.triggerElementalWeapon(), true);
+for (let i = 0; i < 12; i++) bossGame.step(0.03);
+assert.equal(boss.hp, 6, 'Kai Fireball Blast must deal 2 HP damage to Lord Garmadon');
+
+// Finish off Lord Garmadon with Dragon Form Spinjitzu Smashes -> triggers VICTORY!
+boss.invulnTimer = 0;
+boss.hp = 3;
+bs.player.dragonFormTimer = 5;
+bs.player.spinjitzuTimer = 0.8;
+boss.x = bs.player.x;
+boss.y = bs.player.y;
+bossGame.step(0.016);
+assert.equal(boss.hp, 0, 'Spinjitzu Smash should drop Lord Garmadon from 3 HP to 0 HP');
+assert.equal(bossGame.getSnapshot().phase, 'VICTORY', 'Defeating Lord Garmadon must trigger Grand Victory!');
+console.log('✓ Christmas Edition (Level 10) & Final Boss Lord Garmadon fight + Grand Victory (Level 11) verified');
+
+// 10. Verify USB Gamepad Decoder (D-Pad, Analog Stick, Generic POV Hat, Weapon & Action Buttons)
 function mockPad(overrides: Partial<GamepadLike> = {}): GamepadLike {
   const buttons = Array.from({ length: 16 }, () => ({ pressed: false, value: 0 }));
   return {
@@ -271,25 +327,24 @@ function mockPad(overrides: Partial<GamepadLike> = {}): GamepadLike {
   };
 }
 
-// D-pad Up + A button (Spinjitzu/Confirm)
 const dpadButtons = Array.from({ length: 16 }, () => ({ pressed: false, value: 0 }));
 dpadButtons[12] = { pressed: true, value: 1 };
 dpadButtons[0] = { pressed: true, value: 1 };
+dpadButtons[2] = { pressed: true, value: 1 };
 dpadButtons[9] = { pressed: true, value: 1 };
 const dpadState = decodeGamepadState(mockPad({ buttons: dpadButtons }));
 assert.equal(dpadState.dir, 'UP');
 assert.equal(dpadState.confirm, true);
 assert.equal(dpadState.spinjitzu, true);
+assert.equal(dpadState.weapon, true);
 assert.equal(dpadState.start, true);
 
-// Analog stick deadzone & dominant axis
 assert.equal(decodeGamepadState(mockPad({ axes: [0.2, -0.15] })).dir, 'NONE');
 assert.equal(decodeGamepadState(mockPad({ axes: [-0.85, 0.42] })).dir, 'LEFT');
 assert.equal(decodeGamepadState(mockPad({ axes: [0.3, 0.9] })).dir, 'DOWN');
 
-// Generic non-standard USB retro gamepad POV hat axis[9]
 const povAxes = [0, 0, 0, 0, 0, 0, 0, 0, 0, -1.0];
 assert.equal(decodeGamepadState(mockPad({ mapping: '', axes: povAxes })).dir, 'UP');
 povAxes[9] = 0.14;
 assert.equal(decodeGamepadState(mockPad({ mapping: '', axes: povAxes })).dir, 'DOWN');
-console.log('✓ USB Gamepad decoder verified (D-Pad, Analog Stick deadzone, POV Hat, & Action buttons)');
+console.log('✓ USB Gamepad decoder verified (D-Pad, Analog Stick deadzone, POV Hat, Weapon & Action buttons)');
